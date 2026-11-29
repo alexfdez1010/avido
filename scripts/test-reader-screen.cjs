@@ -6,11 +6,12 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 // Exercise screen callbacks and rendered props without starting a native runtime.
-async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5' } = {}) {
+async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5', platform = 'android' } = {}) {
   let cursor = 0;
   let backs = 0;
   let flushes = 0;
   let backHandler;
+  let volumeHandler;
   const hooks = [];
   const effects = [];
   const timeouts = new Map();
@@ -47,7 +48,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     'expo-status-bar': { StatusBar: 'StatusBar' },
     'expo-router': { router: { back: () => backs++ }, useLocalSearchParams: () => ({ id: 'novel', targetMin }) },
     'lucide-react-native': { ArrowLeft: 'ArrowLeft', ListTree: 'ListTree', Type: 'Type' },
-    'react-native': { View: 'View', ActivityIndicator: 'ActivityIndicator', AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: (_event, callback) => { backHandler = callback; return { remove() {} }; } } },
+    'react-native': { View: 'View', ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: (_event, callback) => { backHandler = callback; return { remove() {} }; } } },
     'react-native-gesture-handler': { Gesture: { Tap: gesture }, GestureDetector: 'GestureDetector' },
     'react-native-reanimated': { default: { View: 'AnimatedView' }, FadeIn: { duration() {} }, FadeOut: { duration() {} } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 32, bottom: 24 }) },
@@ -72,7 +73,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/theme/fonts': { readingFonts: { literata: {} } },
     '@/theme/palette': { readerThemes: { night: { bg: '#000', text: '#fff' } } },
     '@/i18n': { tx: (es) => es },
-    '../../../modules/volume-keys': { captureVolumeKeys() {} },
+    '../../../modules/volume-keys': { captureVolumeKeys(callback) { volumeHandler = callback; return () => { volumeHandler = undefined; }; } },
   };
   const exports = {};
   const source = ts.transpileModule(readFileSync(path.join(__dirname, '../src/app/reader/[id].tsx'), 'utf8'), {
@@ -98,7 +99,8 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   await Promise.resolve();
   render();
   const reveal = () => { if (format === 'pdf') one('PdfReader').onTap(); else if (layout === 'paged') one('PagedView').onToggle(); else one('GestureDetector').gesture.tap({ x: 100 }); render(); };
-  return { render, all, one, byId, reveal, tracker, enabledStates, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
+  const setVolumeKeys = (enabled) => { prefs.volumeKeys = enabled; render(); };
+  return { render, all, one, byId, reveal, tracker, enabledStates, setVolumeKeys, volumeHandler: () => volumeHandler, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
 }
 
 for (const layout of ['scroll', 'paged']) test(`pure ${layout} preserves book words and hides generated reader UI`, async () => {
@@ -119,6 +121,29 @@ for (const layout of ['scroll', 'paged']) test(`pure ${layout} preserves book wo
   app.reveal();
   assert.equal(app.one('NavigationBar').hidden, false);
   assert.equal(app.one('LiveToast').enabled, false);
+});
+
+for (const [layout, view, gestureProp] of [['scroll', 'FlashList', 'scrollEnabled'], ['paged', 'PagedView', 'swipeEnabled']]) {
+  test(`Android volume keys disable ${layout} dragging while preserving access to settings`, async () => {
+    const app = await setup({ layout });
+    assert.equal(app.one(view)[gestureProp], true);
+    app.setVolumeKeys(true);
+    assert.equal(app.one(view)[gestureProp], false);
+    assert.equal(typeof app.volumeHandler(), 'function');
+    app.reveal();
+    app.byId('reader-settings').onPress();
+    app.render();
+    assert.equal(app.volumeHandler(), undefined);
+    app.setVolumeKeys(false);
+    assert.equal(app.one(view)[gestureProp], true);
+  });
+}
+
+test('a saved volume-key preference keeps touch scrolling available on other platforms', async () => {
+  const app = await setup({ platform: 'ios' });
+  app.setVolumeKeys(true);
+  assert.equal(app.one('FlashList').scrollEnabled, true);
+  assert.equal(app.volumeHandler(), undefined);
 });
 
 test('closing before the position debounce saves the latest visible block', async () => {

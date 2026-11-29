@@ -109,7 +109,13 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
           line={t.line}
           accent={t.accent}
           options={[
-            { id: 'paged', label: tx('Páginas', 'Pages'), hint: tx('Toca o desliza para pasar', 'Tap or swipe to turn') },
+            {
+              id: 'paged',
+              label: tx('Páginas', 'Pages'),
+              hint: Platform.OS === 'android' && r.volumeKeys
+                ? tx('Toca o usa el volumen', 'Tap or use volume keys')
+                : tx('Toca o desliza desde un lado', 'Tap or swipe from either side'),
+            },
             { id: 'scroll', label: tx('Desplazamiento', 'Scroll'), hint: tx('Texto continuo', 'Continuous text') },
           ]}
         />}

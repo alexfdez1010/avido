@@ -34,6 +34,7 @@ type Props<T extends PagedItem> = {
   onToggle: () => void;
   onTurn?: () => void;
   animate: boolean;
+  swipeEnabled: boolean;
   turnRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
   canPrev: boolean;
   canNext: boolean;
@@ -74,7 +75,7 @@ function paginate(boxes: Box[], height: number): Page[] {
   return pages;
 }
 
-export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex, startAtEnd, bg, topPad, bottomPad, chrome, layoutKey, onPage, onEdge, onToggle, onTurn, animate, canPrev, canNext, turnRef }: Props<T>) {
+export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex, startAtEnd, bg, topPad, bottomPad, chrome, layoutKey, onPage, onEdge, onToggle, onTurn, animate, swipeEnabled, canPrev, canNext, turnRef }: Props<T>) {
   const segments = useMemo(() => segmentsOf(items), [items]);
   const initialSeg = useMemo(() => {
     if (startAtEnd) return segments.length - 1;
@@ -286,63 +287,68 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
       .onEnd((e) => {
         const h = handlers.current;
         if (h.chrome) return h.onToggle();
-        if (e.x < h.width * 0.3) jsTurn(-1);
-        else if (e.x > h.width * 0.7) jsTurn(1);
+        if (e.x < h.width / 3) jsTurn(-1);
+        else if (e.x > (h.width * 2) / 3) jsTurn(1);
         else h.onToggle();
       });
-    if (!animate) {
-      const pan = Gesture.Pan()
-        .activeOffsetX([-24, 24])
-        .failOffsetY([-24, 24])
-        .runOnJS(true)
-        .onEnd((e) => {
-          if (Math.abs(e.translationX) < 40) return;
-          handlers.current.turn(e.translationX < 0 ? 1 : -1);
-        });
-      return Gesture.Race(pan, tap);
-    }
+    if (!swipeEnabled) return tap;
     /* eslint-enable react-hooks/refs */
-    const pan = Gesture.Pan()
-      .activeOffsetX([-12, 12])
-      .failOffsetY([-24, 24])
-      .onStart(() => {
-        owned.set(dirSV.get() === 0);
-        pending.set(true);
-      })
-      // eslint-disable-next-line react-hooks/refs -- gesture callback, runs outside render
-      .onUpdate((e) => {
-        if (!owned.get()) return;
-        if (pending.get()) {
-          if (Math.abs(e.translationX) < 1) return;
+    const swipe = (side: 'left' | 'right') => {
+      const sideWidth = width / 3;
+      const hitSlop = side === 'left' ? { left: 0, width: sideWidth } : { right: 0, width: sideWidth };
+      if (!animate) {
+        return Gesture.Pan()
+          .hitSlop(hitSlop)
+          .activeOffsetX([-24, 24])
+          .failOffsetY([-24, 24])
+          .runOnJS(true)
+          .onEnd((e, success) => {
+            if (!success || Math.abs(e.translationX) < 40) return;
+            jsTurn(e.translationX < 0 ? 1 : -1);
+          });
+      }
+      return Gesture.Pan()
+        .hitSlop(hitSlop)
+        .activeOffsetX([-12, 12])
+        .failOffsetY([-24, 24])
+        .onStart(() => {
+          owned.set(dirSV.get() === 0);
+          pending.set(true);
+        })
+        .onUpdate((e) => {
+          if (!owned.get()) return;
+          if (pending.get()) {
+            if (Math.abs(e.translationX) < 1) return;
+            pending.set(false);
+            const dir = e.translationX < 0 ? 1 : -1;
+            dirSV.set(dir);
+            progress.set(0);
+            scheduleOnRN(jsPrepare, dir);
+            return;
+          }
+          if (dirSV.get() === 0) return;
+          const p = (dirSV.get() === 1 ? -e.translationX : e.translationX) / widthSV.get();
+          progress.set(Math.min(1, Math.max(0, p)));
+        })
+        .onFinalize((e) => {
+          if (!owned.get()) return;
+          owned.set(false);
           pending.set(false);
-          const dir = e.translationX < 0 ? 1 : -1;
-          dirSV.set(dir);
-          progress.set(0);
-          scheduleOnRN(jsPrepare, dir);
-          return;
-        }
-        if (dirSV.get() === 0) return;
-        const p = (dirSV.get() === 1 ? -e.translationX : e.translationX) / widthSV.get();
-        progress.set(Math.min(1, Math.max(0, p)));
-      })
-      // eslint-disable-next-line react-hooks/refs -- gesture callback, runs outside render
-      .onFinalize((e) => {
-        if (!owned.get()) return;
-        owned.set(false);
-        pending.set(false);
-        const dir = dirSV.get() as 1 | -1 | 0;
-        if (dir === 0) return;
-        const v = dir === 1 ? -e.velocityX : e.velocityX;
-        const done = v > 400 || (progress.get() > 0.3 && v > -300);
-        const remaining = done ? 1 - progress.get() : progress.get();
-        progress.set(withTiming(done ? 1 : 0, { duration: 120 + 220 * remaining, easing: ease }, (ok) => {
-          if (!ok) return;
-          if (done) scheduleOnRN(jsFinish, dir);
-          else scheduleOnRN(jsCancel);
-        }));
-      });
-    return Gesture.Race(pan, tap);
-  }, [animate, dirSV, owned, pending, progress, widthSV]);
+          const dir = dirSV.get() as 1 | -1 | 0;
+          if (dir === 0) return;
+          const v = dir === 1 ? -e.velocityX : e.velocityX;
+          const done = v > 400 || (progress.get() > 0.3 && v > -300);
+          const remaining = done ? 1 - progress.get() : progress.get();
+          progress.set(withTiming(done ? 1 : 0, { duration: 120 + 220 * remaining, easing: ease }, (ok) => {
+            if (!ok) return;
+            if (done) scheduleOnRN(jsFinish, dir);
+            else scheduleOnRN(jsCancel);
+          }));
+        });
+    };
+    // eslint-disable-next-line react-hooks/refs -- creating gestures does not run their callbacks
+    return Gesture.Race(swipe('left'), swipe('right'), tap);
+  }, [animate, dirSV, owned, pending, progress, swipeEnabled, width, widthSV]);
 
   const onWindow = useCallback(
     (e: LayoutChangeEvent) => {

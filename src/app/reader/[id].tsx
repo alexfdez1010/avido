@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, ListTree, Type } from 'lucide-react-native';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -79,6 +79,7 @@ export default function ReaderScreen() {
   const [initialBlock, setInitialBlock] = useState(book?.location?.block ?? 0);
   const [enterAtEnd, setEnterAtEnd] = useState(false);
   const paged = prefs.layout === 'paged';
+  const volumeKeys = Platform.OS === 'android' && prefs.volumeKeys;
   const charsPerMin = useMemo(() => personalCharsPerMin(useGame.getState().days), []);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingPosition = useRef<Partial<Book> | null>(null);
@@ -348,7 +349,7 @@ export default function ReaderScreen() {
   useLayoutEffect(() => {
     volumeHandler.current = (dir) => (paged ? pagedTurn.current?.(dir) : turnPage(dir));
   });
-  const volumeOn = prefs.volumeKeys && !!content && sheet === 'none';
+  const volumeOn = volumeKeys && !!content && sheet === 'none';
   useEffect(() => {
     if (!volumeOn) return;
     return captureVolumeKeys((dir) => volumeHandler.current(dir));
@@ -496,6 +497,7 @@ export default function ReaderScreen() {
           onToggle={toggle}
           onTurn={poke}
           animate={!eink}
+          swipeEnabled={!volumeKeys}
           turnRef={pagedTurn}
           canPrev={chapter > 0}
           canNext={!!content && chapter < content.chapters.length - 1}
@@ -514,6 +516,7 @@ export default function ReaderScreen() {
               onViewableItemsChanged={onViewable}
               viewabilityConfig={{ itemVisiblePercentThreshold: 60, minimumViewTime: 250 }}
               onScrollBeginDrag={poke}
+              scrollEnabled={!volumeKeys}
               onScroll={onScroll}
               scrollEventThrottle={32}
               onContentSizeChange={(_, h) => {
