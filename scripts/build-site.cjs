@@ -151,7 +151,7 @@ function render(lang, isRoot = false) {
 <link rel="preload" href="${assets}fonts/fraunces-black.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="${asset('styles.css')}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>
-${isRoot ? '<script src="./assets/language.js"></script>' : ''}
+${isRoot ? '<script src="./assets/language.js"></script>' : `<script src="${assets}analytics.js" defer></script>`}
 <script src="${asset('site.js')}" defer></script>
 </head>
 <body data-language="${lang}">

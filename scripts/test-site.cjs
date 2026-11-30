@@ -133,6 +133,16 @@ test('self-hosted CSS images and fonts resolve', () => {
   }
 });
 
+test('localized pages load analytics once and the language redirect skips it', () => {
+  const analyticsScripts = (file) => tags(read(file), 'script')
+    .filter((script) => script.src?.endsWith('/assets/analytics.js'));
+  assert.equal(analyticsScripts('index.html').length, 0);
+  for (const language of languages) {
+    assert.equal(analyticsScripts(`${language}/index.html`).length, 1);
+    assert.equal(analyticsScripts(`${language}/privacy/index.html`).length, 1);
+  }
+});
+
 test('sitemap and crawler instructions expose both stable language routes', () => {
   const robots = read('robots.txt');
   assert.match(robots, /User-agent:\s*\*/i);
