@@ -43,8 +43,7 @@ for (const [lang, c] of Object.entries(copy)) {
 <link rel="canonical" href="${origin}/${lang}/privacy/">
 <link rel="alternate" hreflang="es" href="${origin}/es/privacy/"><link rel="alternate" hreflang="en" href="${origin}/en/privacy/">
 <link rel="icon" href="../../assets/icon.png"><link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/privacy.css">
-<script src="../../assets/analytics.js" defer></script></head>
+<link rel="stylesheet" href="../../assets/privacy.css"></head>
 <body><header class="masthead wrap"><a class="brand" href="../">ávido</a><nav aria-label="${lang === 'es' ? 'Idioma' : 'Language'}"><a href="../../es/privacy/" lang="es">Español</a><a href="../../en/privacy/" lang="en">English</a></nav></header>
 <main class="wrap policy"><h1>${c.title}</h1><p class="policy-date">${c.date}</p>${c.sections.map(([title, body]) => `<section><h2>${title}</h2><p>${body}</p></section>`).join('\n')}<p><a href="../">${c.back}</a></p></main></body></html>\n`);
 }
