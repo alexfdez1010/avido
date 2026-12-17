@@ -21,6 +21,8 @@ export type ReaderPrefs = {
 };
 
 export type ReaderLayout = 'scroll' | 'paged';
+export type LibraryView = 'grid' | 'list';
+export type LibrarySort = 'recent' | 'title' | 'author' | 'progress';
 
 export type FooterSlot = 'none' | 'chapterLeft' | 'bookLeft' | 'percent' | 'pages' | 'chapter' | 'clock' | 'session';
 export type ReaderFooter = { left: FooterSlot; right: FooterSlot; bar: boolean };
@@ -59,6 +61,8 @@ type SettingsState = {
   reminders: boolean;
   reminderHour: number;
   haptics: boolean;
+  libraryView: LibraryView;
+  librarySort: LibrarySort;
   reader: ReaderPrefs;
   set: (patch: Partial<Omit<SettingsState, 'set' | 'setReader'>>) => void;
   setReader: (patch: Partial<ReaderPrefs>) => void;
@@ -79,6 +83,8 @@ export const useSettings = create<SettingsState>()(
       reminders: true,
       reminderHour: 21,
       haptics: true,
+      libraryView: 'grid',
+      librarySort: 'recent',
       reader: { font: 'literata', size: 19, lineHeight: 1.62, margin: 24, theme: EINK ? 'eink' : 'night', justify: false, volumeKeys: false, layout: EINK ? 'paged' : 'scroll', footer: DEFAULT_FOOTER },
       set: (patch) => set(patch),
       setReader: (patch) => set((s) => ({ reader: { ...s.reader, ...patch } })),
@@ -90,6 +96,8 @@ export const useSettings = create<SettingsState>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<SettingsState>;
         return { ...current, ...p,
+          libraryView: p.libraryView === 'list' ? 'list' : 'grid',
+          librarySort: p.librarySort && ['recent', 'title', 'author', 'progress'].includes(p.librarySort) ? p.librarySort : 'recent',
           weeklyGoalsEnabled: p.weeklyGoalsEnabled === true && isWeekGoals(p.weeklyGoalMin),
           weeklyGoalMin: isWeekGoals(p.weeklyGoalMin) ? p.weeklyGoalMin : null,
           reader: { ...current.reader, ...p.reader, footer: { ...current.reader.footer, ...p.reader?.footer } } };

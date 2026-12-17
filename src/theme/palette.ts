@@ -61,19 +61,19 @@ export const palettes: Record<AppMode, Palette> = {
     soft: '#4A443C',
     muted: '#706759',
     faint: '#B5AC9C',
-    ember: '#1C8A52',
-    emberSoft: 'rgba(28,138,82,0.10)',
-    gold: '#C98A12',
-    goldSoft: 'rgba(201,138,18,0.12)',
-    mint: '#1C8A52',
-    mintSoft: 'rgba(28,138,82,0.10)',
+    ember: '#147243',
+    emberSoft: 'rgba(20,114,67,0.11)',
+    gold: '#8C5B00',
+    goldSoft: 'rgba(140,91,0,0.12)',
+    mint: '#147243',
+    mintSoft: 'rgba(20,114,67,0.11)',
     violet: '#6A58E0',
     onEmber: '#F4FFF8',
     scrim: 'rgba(27,25,22,0.45)',
     ink: false,
     frost: '#2E86C1',
     frostSoft: 'rgba(46,134,193,0.12)',
-    heat: ['rgba(28,138,82,0.22)', 'rgba(28,138,82,0.45)', 'rgba(28,138,82,0.7)'],
+    heat: ['rgba(20,114,67,0.24)', 'rgba(20,114,67,0.48)', 'rgba(20,114,67,0.72)'],
   },
 };
 
@@ -108,6 +108,7 @@ export type ReaderTheme = {
   id: ReaderThemeId;
   label: string;
   bg: string;
+  surface?: string;
   text: string;
   muted: string;
   line: string;
@@ -116,10 +117,10 @@ export type ReaderTheme = {
 };
 
 export const readerThemes: Record<ReaderThemeId, ReaderTheme> = {
-  paper: { id: 'paper', label: tx('Papel', 'Paper'), bg: '#F7F3EA', text: '#1F1C18', muted: '#8B8274', line: '#E4DCCD', accent: '#1C8A52', statusBar: 'dark' },
-  sepia: { id: 'sepia', label: 'Sepia', bg: '#EFE2C8', text: '#3A2E20', muted: '#8F7B5E', line: '#DCCBA9', accent: '#4E7A3A', statusBar: 'dark' },
-  dusk: { id: 'dusk', label: tx('Ocaso', 'Dusk'), bg: '#2A2521', text: '#E6DDCF', muted: '#968A7A', line: '#3B342E', accent: '#6FD39B', statusBar: 'light' },
-  night: { id: 'night', label: tx('Noche', 'Night'), bg: '#14120F', text: '#CFC6B8', muted: '#77705F', line: '#26221D', accent: '#3DD68C', statusBar: 'light' },
-  eink: { id: 'eink', label: 'E-ink', bg: '#FFFFFF', text: '#000000', muted: '#333333', line: '#BDBDBD', accent: '#000000', statusBar: 'dark' },
-  oled: { id: 'oled', label: tx('Tinta', 'Ink'), bg: '#000000', text: '#B9B2A6', muted: '#5F5A52', line: '#1A1815', accent: '#2FBF78', statusBar: 'light' },
+  paper: { id: 'paper', label: tx('Papel', 'Paper'), bg: '#F7F3EA', surface: '#EFE9DC', text: '#1F1C18', muted: '#6B6357', line: '#E4DCCD', accent: '#147243', statusBar: 'dark' },
+  sepia: { id: 'sepia', label: 'Sepia', bg: '#EFE2C8', surface: '#E6D6B7', text: '#3A2E20', muted: '#6E5D45', line: '#DCCBA9', accent: '#4E7A3A', statusBar: 'dark' },
+  dusk: { id: 'dusk', label: tx('Ocaso', 'Dusk'), bg: '#2A2521', surface: '#221E1A', text: '#E6DDCF', muted: '#A39787', line: '#3B342E', accent: '#6FD39B', statusBar: 'light' },
+  night: { id: 'night', label: tx('Noche', 'Night'), bg: '#14120F', surface: '#1C1915', text: '#CFC6B8', muted: '#948C7C', line: '#26221D', accent: '#3DD68C', statusBar: 'light' },
+  eink: { id: 'eink', label: 'E-ink', bg: '#FFFFFF', surface: '#FFFFFF', text: '#000000', muted: '#333333', line: '#BDBDBD', accent: '#000000', statusBar: 'dark' },
+  oled: { id: 'oled', label: tx('Tinta', 'Ink'), bg: '#000000', surface: '#11100E', text: '#B9B2A6', muted: '#827B70', line: '#1A1815', accent: '#2FBF78', statusBar: 'light' },
 };

@@ -1,30 +1,14 @@
-import { CalendarDays, ChevronDown, ChevronUp, Minus, Plus, Timer } from 'lucide-react-native';
+import { CalendarDays, ChevronDown, ChevronUp, Timer } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
-import { Tap, Txt } from '@/components/kit';
+import { Stepper, Tap, Txt } from '@/components/kit';
 import { Switch } from '@/components/ui/switch';
 import { usePalette } from '@/hooks/use-palette';
 import { tx } from '@/i18n';
 import { dailyGoalForDate, uniformWeekGoal, type WeekGoals } from '@/lib/daily-goals';
 import { scheduleReminders } from '@/lib/notifications';
 import { useSettings } from '@/store/settings';
-
-function MinuteStepper({ value, label, id, onChange }: { value: number; label: string; id: string; onChange: (value: number) => void }) {
-  const p = usePalette();
-  const button = { width: 48, height: 48, borderRadius: 12, backgroundColor: p.raised, alignItems: 'center' as const, justifyContent: 'center' as const };
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-      <Tap testID={`${id}-minus`} accessibilityRole="button" accessibilityLabel={tx(`Reducir minutos de ${label}`, `Decrease minutes for ${label}`)} disabled={value <= 5} accessibilityState={{ disabled: value <= 5 }} feedback="select" onPress={() => onChange(Math.max(5, value - 5))} style={[button, { opacity: value <= 5 ? 0.35 : 1 }]}>
-        <Minus size={16} color={p.text} />
-      </Tap>
-      <Txt testID={`${id}-value`} v="mono" accessibilityLabel={`${label}: ${value} min`} style={{ minWidth: 66, textAlign: 'center' }}>{value} min</Txt>
-      <Tap testID={`${id}-plus`} accessibilityRole="button" accessibilityLabel={tx(`Aumentar minutos de ${label}`, `Increase minutes for ${label}`)} disabled={value >= 180} accessibilityState={{ disabled: value >= 180 }} feedback="select" onPress={() => onChange(Math.min(180, value + 5))} style={[button, { opacity: value >= 180 ? 0.35 : 1 }]}>
-        <Plus size={16} color={p.text} />
-      </Tap>
-    </View>
-  );
-}
 
 export function DailyGoalSettings() {
   const p = usePalette();
@@ -47,7 +31,16 @@ export function DailyGoalSettings() {
         {s.weeklyGoalsEnabled ? (
           <Txt v="mono" tone="ember" testID="daily-goal-today">{dailyGoalForDate(s)} min</Txt>
         ) : (
-          <MinuteStepper value={s.dailyGoalMin} label={tx('meta diaria', 'daily goal')} id="daily-goal" onChange={(dailyGoalMin) => update({ dailyGoalMin })} />
+          <Stepper
+            id="daily-goal"
+            value={s.dailyGoalMin}
+            min={5}
+            max={180}
+            step={5}
+            display={`${s.dailyGoalMin} min`}
+            label={tx('minutos de meta diaria', 'minutes for daily goal')}
+            onChange={(dailyGoalMin) => update({ dailyGoalMin })}
+          />
         )}
       </View>
       <Tap testID="weekly-goals-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
@@ -66,19 +59,31 @@ export function DailyGoalSettings() {
           </View>
           {s.weeklyGoalsEnabled && (
             <View style={{ gap: 4 }}>
-              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-                <View key={day} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, minHeight: 60, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: day === today ? p.emberSoft : 'transparent' }}>
-                  <View style={{ flexShrink: 1, gap: 2 }}>
-                    <Txt v="label" tone={day === today ? 'ember' : 'text'}>{names[day]}</Txt>
-                    {day === today && <Txt v="caption" tone="soft">{tx('Hoy', 'Today')}</Txt>}
+              {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+                const value = (s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin))[day];
+                return (
+                  <View key={day} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, minHeight: 60, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: day === today ? p.emberSoft : 'transparent' }}>
+                    <View style={{ flexShrink: 1, gap: 2 }}>
+                      <Txt v="label" tone={day === today ? 'ember' : 'text'}>{names[day]}</Txt>
+                      {day === today && <Txt v="caption" tone="soft">{tx('Hoy', 'Today')}</Txt>}
+                    </View>
+                    <Stepper
+                      id={`weekday-goal-${day}`}
+                      value={value}
+                      min={5}
+                      max={180}
+                      step={5}
+                      display={`${value} min`}
+                      label={tx(`minutos de ${names[day]}`, `minutes for ${names[day]}`)}
+                      onChange={(v) => {
+                        const weeklyGoalMin = [...(s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin))] as WeekGoals;
+                        weeklyGoalMin[day] = v;
+                        update({ weeklyGoalMin });
+                      }}
+                    />
                   </View>
-                  <MinuteStepper value={(s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin))[day]} label={names[day]} id={`weekday-goal-${day}`} onChange={(value) => {
-                    const weeklyGoalMin = [...(s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin))] as WeekGoals;
-                    weeklyGoalMin[day] = value;
-                    update({ weeklyGoalMin });
-                  }} />
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>

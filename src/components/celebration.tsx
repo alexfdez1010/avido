@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
   FadeOut,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -21,8 +22,6 @@ import { seededRandom } from '@/lib/hash';
 import { useGame } from '@/store/game';
 import { fonts } from '@/theme/fonts';
 import { tx } from '@/i18n';
-
-const { width: W, height: H } = Dimensions.get('window');
 
 function Particle({ i, color, seed }: { i: number; color: string; seed: number }) {
   const rand = useMemo(() => seededRandom(seed * 131 + i * 17), [seed, i]);
@@ -61,60 +60,65 @@ const KIND_LABEL: Record<Celebration['kind'], string> = {
 
 function Card({ c, onDone }: { c: Celebration; onDone: () => void }) {
   const p = usePalette();
+  const { width: W, height: H } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const still = reduceMotion || p.ink;
   const accent = c.kind === 'achievement' || c.kind === 'level' ? p.gold : c.kind === 'freeze' ? p.frost : c.kind === 'quest' ? p.mint : p.ember;
   const seed = c.id.length * 7 + c.title.length;
   const colors = [p.ember, p.gold, p.mint, p.violet, p.text];
-  const pop = useSharedValue(0.9);
+  const pop = useSharedValue(still ? 1 : 0.9);
   useEffect(() => {
     haptic(c.kind === 'quest' ? 'medium' : 'success');
-    pop.value = withSpring(1, { damping: 20, stiffness: 220 });
-  }, [c, pop]);
+    pop.value = still ? 1 : withSpring(1, { damping: 20, stiffness: 220 });
+  }, [c, pop, still]);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const bigSize = (c.big?.length ?? 1) > 3 ? 44 : (c.big?.length ?? 1) > 2 ? 64 : 92;
 
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center', zIndex: 1000 }]}>
+    <Animated.View entering={still ? undefined : FadeIn.duration(200)} exiting={still ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center', zIndex: 1000 }]}>
       <View style={{ position: 'absolute', top: H * 0.3, left: W / 2, width: 0, height: 0, alignItems: 'center', justifyContent: 'center' }}>
-        {!p.ink && Array.from({ length: 34 }).map((_, i) => (
+        {!still && Array.from({ length: 34 }).map((_, i) => (
           <Particle key={`${c.id}-${i}`} i={i} seed={seed} color={colors[i % colors.length]} />
         ))}
       </View>
       <Animated.View
-        entering={FadeIn.duration(180)}
-        style={{ width: W - 48, backgroundColor: p.surface, borderRadius: 32, borderWidth: p.ink ? 1.5 : 0, borderColor: p.text, paddingHorizontal: 26, paddingTop: 34, paddingBottom: 22, alignItems: 'center', overflow: 'hidden' }}
+        entering={still ? undefined : FadeIn.duration(180)}
+        style={{ width: Math.min(W - 48, 420), maxHeight: H * 0.85, backgroundColor: p.surface, borderRadius: 32, borderWidth: p.ink ? 1.5 : 0, borderColor: p.text, paddingHorizontal: 26, paddingTop: 30, paddingBottom: 22, overflow: 'hidden' }}
       >
-        <Txt v="eyebrow" color={accent}>
-          {KIND_LABEL[c.kind]}
-        </Txt>
-        <View style={{ height: 180, alignItems: 'center', justifyContent: 'center', marginVertical: 8 }}>
-          {!p.ink && <Glow color={accent} />}
-          <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
-            {c.kind === 'goal' || c.kind === 'streak' ? (
-              <View style={{ alignItems: 'center' }}>
-                <Miga size={116} mood="happy" />
-                <Txt style={{ fontFamily: fonts.displayBlack, fontSize: 40, lineHeight: 44, color: p.text, marginTop: -4 }}>{c.big}</Txt>
-              </View>
-            ) : (
-              <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: bigSize, lineHeight: bigSize * 1.1, color: accent }}>{c.big ?? '★'}</Txt>
-            )}
-          </Animated.View>
-        </View>
-        <Txt v="display" center>
-          {c.title}
-        </Txt>
-        <Txt v="body" tone="soft" center style={{ marginTop: 8, maxWidth: 280 }}>
-          {c.subtitle}
-        </Txt>
-        {!!c.xp && (
-          <View style={{ marginTop: 18, backgroundColor: p.goldSoft, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 }}>
-            <Txt v="mono" color={p.gold} style={{ fontSize: 14 }}>
-              +{Math.round(c.xp)} XP
-            </Txt>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center' }}>
+          <Txt v="eyebrow" color={accent}>
+            {KIND_LABEL[c.kind]}
+          </Txt>
+          <View style={{ minHeight: 152, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', marginVertical: 6 }}>
+            {!still && <Glow color={accent} />}
+            <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
+              {c.kind === 'goal' || c.kind === 'streak' ? (
+                <View style={{ alignItems: 'center' }}>
+                  <Miga size={116} mood="happy" still={still} />
+                  <Txt style={{ fontFamily: fonts.displayBlack, fontSize: 40, lineHeight: 44, color: p.text, marginTop: -4 }}>{c.big}</Txt>
+                </View>
+              ) : (
+                <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: bigSize, lineHeight: bigSize * 1.15, paddingHorizontal: 10, color: accent }}>{c.big ?? '★'}</Txt>
+              )}
+            </Animated.View>
           </View>
-        )}
-        <View style={{ alignSelf: 'stretch', marginTop: 24 }}>
-          <Cta label={tx('¡Vamos!', "Let's go!")} onPress={onDone} />
-        </View>
+          <Txt v="display" center maxFontSizeMultiplier={1.2}>
+            {c.title}
+          </Txt>
+          <Txt v="body" tone="soft" center style={{ marginTop: 8, maxWidth: 280 }}>
+            {c.subtitle}
+          </Txt>
+          {!!c.xp && (
+            <View style={{ marginTop: 18, backgroundColor: p.goldSoft, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 }}>
+              <Txt v="mono" color={p.gold} style={{ fontSize: 14 }}>
+                +{Math.round(c.xp)} XP
+              </Txt>
+            </View>
+          )}
+          <View style={{ alignSelf: 'stretch', marginTop: 24 }}>
+            <Cta label={tx('¡Vamos!', "Let's go!")} onPress={onDone} />
+          </View>
+        </ScrollView>
       </Animated.View>
     </Animated.View>
   );

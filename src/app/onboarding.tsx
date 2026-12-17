@@ -83,38 +83,38 @@ export default function Onboarding() {
     </View>,
     <View key="1" style={{ flex: 1, justifyContent: 'center' }}>
       <Txt v="eyebrow" tone="ember">
-        01 · {tx('Presentaciones', 'Introductions')}
+        01  {tx('Presentaciones', 'Introductions')}
       </Txt>
       <Txt v="display" style={{ marginTop: 12 }}>
         {tx('¿Cómo te llamamos?', 'What should we call you?')}
       </Txt>
-      <Input style={{ marginTop: 28, borderWidth: 1, borderRadius: 12, borderCurve: 'continuous', borderColor: p.line, backgroundColor: p.surface, height: 64 }}>
+      <Input style={{ marginTop: 28, borderWidth: 1, borderRadius: 12, borderCurve: 'continuous', borderColor: p.line, backgroundColor: p.surface, minHeight: 68, height: 'auto', paddingVertical: 8 }}>
         <InputField
           value={name}
           onChangeText={setName}
           placeholder={tx('Tu nombre', 'Your name')}
-          placeholderTextColor={p.faint}
+          placeholderTextColor={p.muted}
           autoFocus
           returnKeyType="next"
           onSubmitEditing={next}
-          style={{ fontFamily: fonts.displayItalic, fontSize: 34, color: p.text }}
+          style={{ fontFamily: fonts.displayItalic, fontSize: 28, color: p.text }}
         />
       </Input>
     </View>,
     <View key="2" style={{ flex: 1, justifyContent: 'center' }}>
       <Txt v="eyebrow" tone="ember">
-        02 · {tx('Meta diaria', 'Daily goal')}
+        02  {tx('Meta diaria', 'Daily goal')}
       </Txt>
       <Txt v="display" style={{ marginTop: 12, marginBottom: 22 }}>
         {tx('¿Cuánto lees al día?', 'How much will you read a day?')}
       </Txt>
       {GOALS.map((g) => (
-        <Choice key={g.min} on={s.dailyGoalMin === g.min} title={g.label} right={`${g.min}′`} onPress={() => s.set({ dailyGoalMin: g.min })} />
+        <Choice key={g.min} on={s.dailyGoalMin === g.min} title={g.label} right={`${g.min} min`} onPress={() => s.set({ dailyGoalMin: g.min })} />
       ))}
     </View>,
     <View key="3" style={{ flex: 1, justifyContent: 'center' }}>
       <Txt v="eyebrow" tone="ember">
-        03 · {tx('Reto anual', 'Yearly challenge')}
+        03  {tx('Reto anual', 'Yearly challenge')}
       </Txt>
       <Txt v="display" style={{ marginTop: 12, marginBottom: 22 }}>
         {tx('¿Cuántos libros este año?', 'How many books this year?')}
@@ -127,7 +127,7 @@ export default function Onboarding() {
               key={y}
               onPress={() => s.set({ yearlyGoal: y })}
               feedback="select"
-              style={{ width: '48%', aspectRatio: 1.3, borderRadius: 22, borderWidth: 2, borderColor: on ? p.ember : 'transparent', backgroundColor: on ? p.emberSoft : p.surface, padding: 16, justifyContent: 'space-between' }}
+              style={{ width: '48%', minHeight: 118, borderRadius: 22, borderWidth: 2, borderColor: on ? p.ember : 'transparent', backgroundColor: on ? p.emberSoft : p.surface, padding: 16, justifyContent: 'space-between' }}
             >
               <Txt style={{ fontFamily: fonts.displayBlack, fontSize: 44, lineHeight: 48, color: on ? p.ember : p.text }}>{y}</Txt>
               <Txt v="caption" tone="muted">
@@ -140,13 +140,13 @@ export default function Onboarding() {
     </View>,
     <View key="4" style={{ flex: 1, justifyContent: 'center' }}>
       <Txt v="eyebrow" tone="ember">
-        04 · {tx('Tu biblioteca', 'Your library')}
+        04  {tx('Tu biblioteca', 'Your library')}
       </Txt>
       <Txt v="display" style={{ marginTop: 12 }}>
         {tx('Elige la carpeta de tus libros', 'Pick your books folder')}
       </Txt>
       <Txt v="body" tone="soft" style={{ marginTop: 12 }}>
-        EPUB · PDF · TXT · MD
+        {tx('EPUB, PDF, TXT y Markdown', 'EPUB, PDF, TXT and Markdown')}
       </Txt>
       <Tap
         onPress={async () => {

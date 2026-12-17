@@ -47,6 +47,11 @@ function Row({ book, status, done, onPress }: { book: FreeBook; status?: Status;
             {book.author}
           </Txt>
         )}
+        {status === 'error' && (
+          <Txt v="caption" tone="ember" numberOfLines={1}>
+            {tx('Error al descargar, toca para reintentar', 'Download failed, tap to retry')}
+          </Txt>
+        )}
       </View>
       <View style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: done ? 0 : 1, borderColor: p.line, backgroundColor: done ? p.ember : 'transparent' }}>
         {busy ? (
@@ -156,27 +161,29 @@ function Discover() {
           <ArrowLeft size={22} color={p.text} />
         </Tap>
         <Txt v="eyebrow" tone="muted" style={{ marginTop: 4 }}>
-          {tx('Clásicos libres · Project Gutenberg', 'Free classics · Project Gutenberg')}
+          {tx('Clásicos libres en Project Gutenberg', 'Free classics from Project Gutenberg')}
         </Txt>
         <Txt v="display" style={{ marginTop: 6 }}>{tx('Descubrir', 'Discover')}</Txt>
-        <Txt v="caption" tone="muted" style={{ marginTop: 12 }}>{tx('Project Gutenberg recibe tus búsquedas, los libros solicitados y tu dirección IP. Consulta su política de privacidad. Comprueba los derechos de los libros en tu país.', 'Project Gutenberg receives your searches, requested books and IP address. Read its privacy policy. Check book rights in your country.')}</Txt>
-        <Tap accessibilityRole="link" onPress={() => Linking.openURL('https://www.gutenberg.org/policy/privacy_policy.html').catch(() => Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), 'https://www.gutenberg.org/policy/privacy_policy.html'))} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Txt v="caption" tone="muted" style={{ marginTop: 10 }}>
+          {tx('Project Gutenberg recibe tus búsquedas, los libros solicitados y tu IP. Consulta derechos en tu país.', 'Project Gutenberg receives your searches, requested books and IP address. Check rights in your country.')}
+        </Txt>
+        <Tap accessibilityRole="link" onPress={() => Linking.openURL('https://www.gutenberg.org/policy/privacy_policy.html').catch(() => Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), 'https://www.gutenberg.org/policy/privacy_policy.html'))} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
           <Txt v="caption" tone="ember">{tx('Privacidad de Project Gutenberg', 'Project Gutenberg privacy')}</Txt>
         </Tap>
       </View>
       {!folderUri && (
-        <View style={{ marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: p.line, backgroundColor: p.surface, gap: 12 }}>
+        <View style={{ marginTop: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: p.line, backgroundColor: p.surface, gap: 12 }}>
           <Txt v="label">{tx('Elige una carpeta para guardar los libros', 'Choose a folder to save books')}</Txt>
           <Cta compact label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />
         </View>
       )}
-      <Input style={{ marginTop: 18, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
+      <Input style={{ marginTop: 14, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
         <InputSlot style={{ paddingLeft: 14 }}>
           <Search size={17} color={p.muted} />
         </InputSlot>
         <InputField value={q} onChangeText={setQ} placeholder={tx('Título o autor', 'Title or author')} placeholderTextColor={p.muted} returnKeyType="search" autoCorrect={false} onSubmitEditing={() => setQuery(q)} style={{ fontFamily: fonts.ui, color: p.text, fontSize: 15 }} />
         {!!q && (
-          <InputSlot style={{ paddingRight: 14 }} onPress={() => setQ('')}>
+          <InputSlot accessibilityLabel={tx('Borrar búsqueda', 'Clear search')} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }} onPress={() => setQ('')}>
             <X size={16} color={p.muted} />
           </InputSlot>
         )}
@@ -215,7 +222,7 @@ function Discover() {
       {!!next && books.length > 0 && <ActivityIndicator color={p.ember} />}
       {books.length > 0 && (
         <Tap feedback={false} onPress={() => Linking.openURL('https://www.gutenberg.org')}>
-          <Txt v="mono" tone="faint">
+          <Txt v="mono" tone="muted">
             Project Gutenberg
           </Txt>
         </Tap>
@@ -244,7 +251,7 @@ function Discover() {
           return <Row book={item} status={s} done={done} onPress={() => onBook(item)} />;
         }}
       />
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg, opacity: 0.94 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg, opacity: 1 }} />
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Check, ChevronRight, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native';
+import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -8,7 +8,7 @@ import { Bar, Card, Cover, Cta, Divider, Flame, GUTTER, PageHeader, Ring, Screen
 import { Miga } from '@/components/mascot/miga';
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
 import { WeekStrip } from '@/components/home/week-strip';
-import { levelProgress, levelTitle, streakMultiplier } from '@/game/levels';
+import { levelProgress, streakMultiplier } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
 import { dayKey, formatLongDate, greeting } from '@/lib/dates';
 import { dailyGoalForDate } from '@/lib/daily-goals';
@@ -20,7 +20,7 @@ import { useGame, useStreak } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { tx } from '@/i18n';
+import { fmtNum, plural, tx } from '@/i18n';
 
 function Header() {
   const name = useSettings((s) => s.name);
@@ -82,8 +82,8 @@ function DayCard() {
           <Txt v="eyebrow" color={met ? p.mint : p.muted}>
             {met ? tx('Meta cumplida', 'Goal reached') : tx('Meta de hoy', "Today's goal")}
           </Txt>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Txt v="numeral" style={{ fontSize: 40, lineHeight: 44 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
+            <Txt v="numeral" maxFontSizeMultiplier={1.25} style={{ fontSize: 40, lineHeight: 44 }}>
               {Math.floor(sec / 60)}
             </Txt>
             <Txt v="label" tone="muted">
@@ -139,13 +139,13 @@ function NowReading({ book }: { book: Book }) {
           )}
           <View style={{ flex: 1 }} />
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Txt v="numeral" style={{ fontSize: 24, lineHeight: 28 }} tone="ember">
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+              <Txt v="numeral" maxFontSizeMultiplier={1.2} style={{ fontSize: 24, lineHeight: 28 }} tone="ember">
                 {Math.floor(book.progress * 100)}%
               </Txt>
               {pages > 0 && (
                 <Txt v="mono" tone="muted">
-                  {tx(`quedan ${pages} pág`, `${pages} pp left`)}
+                  {tx(`quedan ${fmtNum(pages)} ${plural(pages, ['pág', 'pág'], ['p', 'pp'])}`, `${fmtNum(pages)} pp left`)}
                 </Txt>
               )}
             </View>
@@ -154,10 +154,7 @@ function NowReading({ book }: { book: Book }) {
         </View>
       </Tap>
       <View testID="reading-plan" style={{ marginTop: 22, gap: 12 }}>
-        <View style={{ gap: 4 }}>
-          <Txt v="headline">{tx('A tu ritmo', 'At your own pace')}</Txt>
-          <Txt v="caption" tone="soft">{tx('Lee sin tiempo o elige cuándo recibir un aviso.', 'Read freely or choose when to get a gentle reminder.')}</Txt>
-        </View>
+        <Txt v="headline">{tx('A tu ritmo', 'At your own pace')}</Txt>
         <View accessibilityRole="radiogroup" accessibilityLabel={tx('Aviso de lectura', 'Reading reminder')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {[null, ...SESSION_TARGETS].map((minutes) => (
             <Tap
@@ -191,34 +188,6 @@ function NowReading({ book }: { book: Book }) {
   );
 }
 
-function LevelStrip() {
-  const p = usePalette();
-  const xp = useGame((s) => s.xp);
-  const lp = levelProgress(xp);
-  return (
-    <Tap onPress={() => router.push('/trophies')} scale={0.99}>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 40, lineHeight: 44, color: p.gold, minWidth: 48 }}>{lp.level}</Txt>
-        <View style={{ flex: 1, gap: 8 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-            <Txt v="headline" numberOfLines={1} style={{ flex: 1 }}>
-              {levelTitle(lp.level)}
-            </Txt>
-            <Txt v="mono" tone="muted">
-              {Math.round(lp.toNext)} XP
-            </Txt>
-          </View>
-          <Bar value={lp.ratio} color={p.gold} height={4} />
-          <Txt v="caption" tone="muted">
-            {tx('para el nivel', 'to level')} {lp.level + 1}
-          </Txt>
-        </View>
-        <ChevronRight size={18} color={p.faint} />
-      </Card>
-    </Tap>
-  );
-}
-
 function EmptyLibrary() {
   const p = usePalette();
   return (
@@ -226,7 +195,7 @@ function EmptyLibrary() {
       <FolderOpen size={26} color={p.ember} />
       <Txt v="title">{tx('Conecta tu carpeta de libros', 'Connect your books folder')}</Txt>
       <Txt v="body" tone="muted">
-        EPUB · PDF · TXT · MD
+        {tx('EPUB, PDF, TXT y Markdown', 'EPUB, PDF, TXT and Markdown')}
       </Txt>
       <View style={{ marginTop: 6, gap: 10 }}>
         <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />
@@ -272,15 +241,13 @@ export default function Today() {
         <SectionTitle
           right={
             <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
-              {done}/{quests.length} · {tx('pleno', 'all')} +100
+              {done}/{quests.length}  {tx('pleno +100 XP', 'all +100 XP')}
             </Txt>
           }
         >
           {tx('Misiones', 'Quests')}
         </SectionTitle>
         <QuestsCard />
-        <View style={{ height: 12 }} />
-        <LevelStrip />
       </Animated.View>
       {shelf.length > 0 && (
         <>

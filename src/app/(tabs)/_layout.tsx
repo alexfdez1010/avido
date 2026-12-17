@@ -54,14 +54,36 @@ function TabBar({ state, navigation }: TabBarProps) {
                   width: 56,
                   height: 32,
                   borderRadius: 16,
+                  overflow: 'hidden',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: focused ? (p.ink ? p.text : p.emberSoft) : 'transparent',
                 }}
               >
+                {focused && (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      borderRadius: 16,
+                      backgroundColor: p.ink ? p.text : p.emberSoft,
+                    }}
+                  />
+                )}
                 <Icon size={21} color={focused ? (p.ink ? p.bg : p.ember) : p.muted} strokeWidth={focused ? 2.3 : 1.9} />
               </View>
-              <Txt v="caption" style={{ fontSize: 12, fontFamily: focused ? fonts.uiBold : fonts.uiMedium }} color={focused ? p.text : p.muted}>
+              <Txt
+                v="caption"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                maxFontSizeMultiplier={1.15}
+                style={{ fontSize: 11.5, lineHeight: 15, fontFamily: focused ? fonts.uiBold : fonts.uiMedium, paddingHorizontal: 2, textAlign: 'center' }}
+                color={focused ? p.text : p.muted}
+              >
                 {LABELS[name]}
               </Txt>
             </Tap>

@@ -25,7 +25,7 @@ export function Sheet({ open, onClose, children, bg, fg, scroll, maxHeight = '85
         <ActionsheetDragIndicatorWrapper>
           <ActionsheetDragIndicator style={{ backgroundColor: fg ?? p.faint, width: 44, height: 4 }} />
         </ActionsheetDragIndicatorWrapper>
-        {scroll ? <ActionsheetScrollView showsVerticalScrollIndicator={false} style={{ width: '100%' }}>{children}</ActionsheetScrollView> : children}
+        {scroll ? <ActionsheetScrollView showsVerticalScrollIndicator={false} style={{ width: '100%' }} contentContainerStyle={{ paddingBottom: 24 }}>{children}</ActionsheetScrollView> : children}
       </ActionsheetContent>
     </Actionsheet>
   );

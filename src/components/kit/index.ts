@@ -4,6 +4,7 @@ export * from './cta';
 export * from './flame';
 export * from './ring';
 export * from './screen';
+export * from './stepper';
 export * from './tap';
 export * from './txt';
 export * from './sheet';

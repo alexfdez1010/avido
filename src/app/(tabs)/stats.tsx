@@ -1,16 +1,16 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { Cta, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
 import { usePalette } from '@/hooks/use-palette';
-import { formatDuration, monthShort, weekdayShort } from '@/lib/dates';
+import { formatDuration, formatDurationCompact, monthShort, weekdayShort } from '@/lib/dates';
 import { CHARS_PER_PAGE } from '@/lib/types';
 import { CHARS_PER_WORD, peakHours, previousStats, rangeStats, relativeChange, type Bucket, type StatsRange } from '@/lib/stats';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
-import { fmtNum, tx } from '@/i18n';
+import { fmtNum, LOCALE, tx } from '@/i18n';
 
 const RANGES: { id: StatsRange; label: string; title: string }[] = [
   { id: 'week', label: tx('7 días', '7 days'), title: tx('Últimos 7 días', 'Last 7 days') },
@@ -19,9 +19,9 @@ const RANGES: { id: StatsRange; label: string; title: string }[] = [
   { id: 'all', label: tx('Todo', 'All'), title: tx('Desde el principio', 'All time') },
 ];
 
-const num = (n: number, digits = 0) => n.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
-const pagesFmt = (n: number) => (n > 0 && n < 10 ? num(n, 1) : fmtNum(Math.round(n)));
-const hoursFmt = (sec: number) => (sec >= 36000 ? `${Math.round(sec / 3600)} h` : formatDuration(sec));
+const num = (n: number, digits = 0) => n.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+const pagesFmt = (n: number) => (n > 0 && n < 10 ? n.toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 0 }) : fmtNum(Math.round(n)));
+const hoursFmt = (sec: number) => (sec >= 36000 ? `${Math.round(sec / 3600)} h` : formatDurationCompact(sec));
 
 function Delta({ value }: { value: number | null }) {
   const p = usePalette();
@@ -30,7 +30,7 @@ function Delta({ value }: { value: number | null }) {
   if (pct === 0) return <Txt v="mono" tone="muted">{tx('igual que antes', 'same as before')}</Txt>;
   return (
     <Txt v="mono" color={p.ink ? p.text : pct > 0 ? p.ember : p.muted}>
-      {pct > 0 ? '↑' : '↓'} {Math.abs(pct)}% {tx('vs. periodo anterior', 'vs. previous period')}
+      {pct > 0 ? '↑' : '↓'} {Math.abs(pct)}% {tx('frente al periodo anterior', 'vs previous period')}
     </Txt>
   );
 }
@@ -60,8 +60,11 @@ function RangePicker({ value, onChange }: { value: StatsRange; onChange: (r: Sta
   );
 }
 
-function bucketLabel(b: Bucket, monthly: boolean, n: number, i: number): string | null {
-  if (monthly) return n <= 12 || i % Math.ceil(n / 6) === 0 ? monthShort(b.start).slice(0, 3) : null;
+function bucketLabel(b: Bucket, monthly: boolean, n: number, i: number, narrow: boolean): string | null {
+  if (monthly) {
+    const step = narrow && n > 6 ? 2 : n > 12 ? Math.ceil(n / 6) : 1;
+    return i % step === 0 ? monthShort(b.start).slice(0, 3) : null;
+  }
   if (n <= 7) return weekdayShort(b.start).slice(0, 2);
   if (i === 0 || i === n - 1 || i === Math.floor(n / 2)) return `${b.start.getDate()}`;
   return null;
@@ -69,42 +72,80 @@ function bucketLabel(b: Bucket, monthly: boolean, n: number, i: number): string 
 
 function PagesChart({ buckets, monthly }: { buckets: Bucket[]; monthly: boolean }) {
   const p = usePalette();
+  const { width } = useWindowDimensions();
+  const narrow = width < 380;
+  const [selected, setSelected] = useState<number | null>(null);
   const values = buckets.map((b) => (monthly ? b.pages / b.days : b.pages));
   const max = Math.max(1, ...values);
+  const avg = values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
   const n = buckets.length;
   const H = 132;
+  const avgBottom = avg > 0 ? Math.min(H - 4, Math.max(3, (avg / max) * (H - 4))) : 0;
+  const activeBucket = selected !== null && buckets[selected] ? buckets[selected] : null;
+  const activeLabel = activeBucket
+    ? monthly
+      ? `${monthShort(activeBucket.start)}  ${pagesFmt(values[selected!])} ${tx('pág/día', 'pp/day')}  ${formatDurationCompact(activeBucket.sec)}`
+      : `${activeBucket.start.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}  ${pagesFmt(activeBucket.pages)} ${tx('pág', 'pp')}  ${formatDurationCompact(activeBucket.sec)}`
+    : null;
+
   return (
     <View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-        <Txt v="eyebrow" tone="muted" style={{ fontSize: 9.5 }}>
-          {monthly ? tx('Páginas al día · media mensual', 'Pages per day · monthly avg') : tx('Páginas por día', 'Pages per day')}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+        <Txt v="eyebrow" tone={activeLabel ? 'ember' : 'muted'} numberOfLines={1} style={{ fontSize: 9.5, flex: 1 }}>
+          {activeLabel ?? (monthly ? tx('Media mensual de páginas al día', 'Monthly avg pages per day') : tx('Páginas por día', 'Pages per day'))}
         </Txt>
         <Txt v="mono" tone="muted" style={{ fontSize: 10.5 }}>
-          {tx('máx.', 'max')} {pagesFmt(max)}
+          {tx('pico', 'peak')} {pagesFmt(max)}
         </Txt>
       </View>
-      <View style={{ height: H, flexDirection: 'row', alignItems: 'flex-end', gap: n > 40 ? 1 : n > 14 ? 2 : 6 }}>
-        {buckets.map((b, i) => {
-          const v = values[i];
-          const h = v > 0 ? Math.max(3, (v / max) * (H - 4)) : 0;
-          return (
-            <View key={b.key} style={{ flex: 1, height: H, justifyContent: 'flex-end' }}>
-              {h > 0 ? (
-                <View style={{ height: h, borderTopLeftRadius: n > 40 ? 1 : 3, borderTopRightRadius: n > 40 ? 1 : 3, backgroundColor: b.current ? (p.ink ? p.text : p.ember) : p.ink ? p.muted : p.soft, opacity: b.current || p.ink ? 1 : 0.55 }} />
-              ) : (
-                <View style={{ height: 2, marginBottom: -1, backgroundColor: p.ink ? p.faint : p.raised }} />
-              )}
-            </View>
-          );
-        })}
+      <View style={{ height: H, position: 'relative' }}>
+        {avgBottom > 0 && (
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 0, right: 0, bottom: avgBottom, height: 1, backgroundColor: p.line, opacity: p.ink ? 0.6 : 0.8 }}
+          />
+        )}
+        <View style={{ height: H, flexDirection: 'row', alignItems: 'flex-end', gap: n > 40 ? 1 : n > 14 ? 2 : 6 }}>
+          {buckets.map((b, i) => {
+            const v = values[i];
+            const h = v > 0 ? Math.max(3, (v / max) * (H - 4)) : 0;
+            const picked = selected === i;
+            return (
+              <Tap
+                key={b.key}
+                feedback="select"
+                scale={0.98}
+                accessibilityRole="button"
+                accessibilityState={{ selected: picked }}
+                onPress={() => setSelected((cur) => (cur === i ? null : i))}
+                style={{ flex: 1, height: H, justifyContent: 'flex-end' }}
+              >
+                {h > 0 ? (
+                  <View
+                    style={{
+                      height: h,
+                      borderTopLeftRadius: n > 40 ? 1 : 3,
+                      borderTopRightRadius: n > 40 ? 1 : 3,
+                      backgroundColor: picked || b.current ? (p.ink ? p.text : p.ember) : p.ink ? p.muted : p.soft,
+                      opacity: picked || b.current || p.ink ? 1 : selected !== null ? 0.35 : 0.55,
+                    }}
+                  />
+                ) : (
+                  <View style={{ height: 2, marginBottom: -1, backgroundColor: p.ink ? p.faint : p.raised }} />
+                )}
+              </Tap>
+            );
+          })}
+        </View>
       </View>
       <View style={{ flexDirection: 'row', gap: n > 40 ? 1 : n > 14 ? 2 : 6, marginTop: 6 }}>
         {buckets.map((b, i) => {
-          const l = bucketLabel(b, monthly, n, i);
+          const l = bucketLabel(b, monthly, n, i, narrow);
+          const picked = selected === i;
           return (
             <View key={b.key} style={{ flex: 1, alignItems: 'center', overflow: 'visible' }}>
               {l ? (
-                <Txt v="mono" numberOfLines={1} tone={b.current ? 'text' : 'muted'} style={{ fontSize: 10, width: 36, textAlign: 'center' }}>
+                <Txt v="mono" numberOfLines={1} tone={picked || b.current ? 'text' : 'muted'} style={{ fontSize: 10, width: 36, textAlign: 'center' }}>
                   {l}
                 </Txt>
               ) : null}
@@ -116,7 +157,7 @@ function PagesChart({ buckets, monthly }: { buckets: Bucket[]; monthly: boolean 
   );
 }
 
-function MiniBars({ values, labels, highlight }: { values: number[]; labels: (string | null)[]; highlight?: (i: number) => boolean }) {
+function MiniBars({ values, labels, axisLabels, highlight }: { values: number[]; labels?: (string | null)[]; axisLabels?: string[]; highlight?: (i: number) => boolean }) {
   const p = usePalette();
   const max = Math.max(1, ...values);
   const H = 56;
@@ -130,17 +171,27 @@ function MiniBars({ values, labels, highlight }: { values: number[]; labels: (st
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', gap: values.length > 12 ? 2 : 8, marginTop: 6 }}>
-        {labels.map((l, i) => (
-          <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-            {l ? (
-              <Txt v="mono" tone="muted" numberOfLines={1} style={{ fontSize: 10, width: 28, textAlign: 'center' }}>
-                {l}
-              </Txt>
-            ) : null}
-          </View>
-        ))}
-      </View>
+      {axisLabels ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+          {axisLabels.map((l) => (
+            <Txt key={l} v="mono" tone="muted" style={{ fontSize: 10 }}>
+              {l}
+            </Txt>
+          ))}
+        </View>
+      ) : labels ? (
+        <View style={{ flexDirection: 'row', gap: values.length > 12 ? 2 : 8, marginTop: 6 }}>
+          {labels.map((l, i) => (
+            <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+              {l ? (
+                <Txt v="mono" tone="muted" numberOfLines={1} style={{ fontSize: 10, width: 28, textAlign: 'center' }}>
+                  {l}
+                </Txt>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -194,7 +245,7 @@ export default function Stats() {
         <PageHeader eyebrow={tx('Todo se guarda en tu móvil', 'Everything stays on your phone')} title={tx('Estadísticas', 'Stats')} />
         <View style={{ marginTop: 48, gap: 12 }}>
           <Txt v="title" italic>
-            {tx('Aún no hay lecturas que contar.', 'Nothing to count yet.')}
+            {tx('Aún no hay lecturas que contar', 'Nothing to count yet')}
           </Txt>
           <Txt v="body" tone="muted">
             {tx('Lee unos minutos y aquí verás tus páginas por día, tu velocidad y a qué horas lees.', 'Read for a few minutes and your pages per day, speed and reading hours will show up here.')}
@@ -216,10 +267,10 @@ export default function Stats() {
       <RangePicker value={range} onChange={setRange} />
 
       <View style={{ marginTop: 28, flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-        <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 80, lineHeight: 84, letterSpacing: -2.5, color: p.ink ? p.text : p.ember }} numberOfLines={1} adjustsFontSizeToFit>
+        <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 72, lineHeight: 82, letterSpacing: -2.2, paddingRight: 8, maxWidth: '48%', color: p.ink ? p.text : p.ember }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
           {pagesFmt(st.pagesPerDay)}
         </Txt>
-        <View style={{ flex: 1, paddingBottom: 14 }}>
+        <View style={{ flex: 1, paddingBottom: 12 }}>
           <Txt v="headline">{tx('páginas al día', 'pages a day')}</Txt>
           <Txt v="caption" tone="muted" style={{ marginTop: 2 }}>
             {num(st.minPerDay)} {tx('min de media', 'min on average')}
@@ -231,14 +282,14 @@ export default function Stats() {
       </View>
 
       <View style={{ marginTop: 22 }}>
-        <PagesChart buckets={st.buckets} monthly={st.monthly} />
+        <PagesChart key={range} buckets={st.buckets} monthly={st.monthly} />
       </View>
 
       <View style={{ marginTop: 26 }}>
         <StatRow
           items={[
             { value: fmtNum(Math.round(st.pages)), label: tx('páginas', 'pages') },
-            { value: hoursFmt(st.sec), label: tx('leyendo', 'reading') },
+            { value: hoursFmt(st.sec), label: tx('leyendo', 'reading'), weight: 1.25 },
             { value: `${st.activeDays}/${st.days}`, label: tx('días activos', 'active days') },
           ]}
         />
@@ -274,8 +325,8 @@ export default function Stats() {
       <StatRow
         items={[
           { value: fmtNum(st.sessions), label: tx('sesiones', 'sessions') },
-          { value: avgSession ? formatDuration(avgSession) : '–', label: tx('media', 'average') },
-          { value: st.longest ? formatDuration(st.longest) : '–', label: tx('la más larga', 'longest') },
+          { value: avgSession ? formatDurationCompact(avgSession) : '–', label: tx('media', 'average') },
+          { value: st.longest ? formatDurationCompact(st.longest) : '–', label: tx('la más larga', 'longest') },
         ]}
       />
 
@@ -286,9 +337,9 @@ export default function Stats() {
             {pad2(peak.from)} – {pad2(peak.to)}
           </Txt>
           <Txt v="caption" tone="muted" style={{ marginTop: 2, marginBottom: 14 }}>
-            {tx(`Tu franja favorita · ${Math.round(peak.share * 100)}% del tiempo`, `Your favourite window · ${Math.round(peak.share * 100)}% of your time`)}
+            {tx(`Tu franja favorita (${Math.round(peak.share * 100)}% del tiempo)`, `Your favourite window (${Math.round(peak.share * 100)}% of your time)`)}
           </Txt>
-          <MiniBars values={st.hours} labels={st.hours.map((_, h) => (h % 6 === 0 ? `${h}h` : null))} highlight={(h) => [0, 1, 2].some((k) => (peak.from + k) % 24 === h)} />
+          <MiniBars values={st.hours} axisLabels={['0h', '6h', '12h', '18h', '24h']} highlight={(h) => [0, 1, 2].some((k) => (peak.from + k) % 24 === h)} />
         </>
       ) : (
         <Txt v="body" tone="muted">
@@ -297,6 +348,9 @@ export default function Stats() {
       )}
       {weekdayMax > 0 && (
         <View style={{ marginTop: 24 }}>
+          <Txt v="eyebrow" tone="muted" style={{ fontSize: 9.5, marginBottom: 10 }}>
+            {tx('Días de la semana', 'Days of the week')}
+          </Txt>
           <MiniBars
             values={st.weekdays}
             labels={[0, 1, 2, 3, 4, 5, 6].map((i) => weekdayShort(new Date(2024, 0, 1 + i)).slice(0, 2))}

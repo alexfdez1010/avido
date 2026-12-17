@@ -1,4 +1,5 @@
-import { Lock } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ChevronRight, Lock } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -11,7 +12,7 @@ import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { isEs, LOCALE, tx } from '@/i18n';
+import { isEs, LOCALE, plural, tx } from '@/i18n';
 
 function useContext(): AchievementContext {
   const g = useGame();
@@ -48,6 +49,7 @@ function Badge({ a, unlocked, value, onPress }: { a: Achievement; unlocked: bool
             width: 66,
             height: 66,
             borderRadius: 33,
+            paddingHorizontal: 4,
             backgroundColor: unlocked ? p.goldSoft : p.surface,
             alignItems: 'center',
             justifyContent: 'center',
@@ -55,6 +57,10 @@ function Badge({ a, unlocked, value, onPress }: { a: Achievement; unlocked: bool
         >
           {unlocked ? (
             <Txt
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              maxFontSizeMultiplier={1.15}
               style={{
                 fontFamily: fonts.displayBlackItalic,
                 fontSize: a.glyph.length > 3 ? 17 : a.glyph.length > 2 ? 20 : 26,
@@ -105,58 +111,77 @@ export default function Trophies() {
     return b.metric(ctx) / b.target - a.metric(ctx) / a.target;
   });
 
+  const booksLeft = Math.max(0, yearlyGoal - thisYear.length);
+  const daysLeft = Math.max(0, 365 - dayOfYear);
+  const pagesLabel = totalPages >= 1000
+    ? `${(totalPages / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}k`
+    : `${Math.floor(totalPages)}`;
+
   return (
     <Screen>
-      <PageHeader eyebrow={`${nUnlocked} ${tx('de', 'of')} ${ACHIEVEMENTS.length} ${tx('logros', 'achievements')}`} title={tx('Logros', 'Trophies')} />
+      <PageHeader eyebrow={`${nUnlocked} ${tx('de', 'of')} ${ACHIEVEMENTS.length} ${plural(ACHIEVEMENTS.length, ['logro', 'logros'], ['achievement', 'achievements'])}`} title={tx('Logros', 'Trophies')} />
 
-      <View style={{ marginTop: 24, overflow: 'hidden' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16 }}>
-          <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 96, lineHeight: 96, color: p.gold, letterSpacing: -3 }}>{lp.level}</Txt>
-          <View style={{ flex: 1, paddingBottom: 12 }}>
+      <View style={{ marginTop: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
+          <Txt
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.65}
+            maxFontSizeMultiplier={1.15}
+            style={{ fontFamily: fonts.displayBlackItalic, fontSize: 88, lineHeight: 100, paddingRight: 10, maxWidth: '44%', color: p.gold, letterSpacing: -2.6 }}
+          >
+            {lp.level}
+          </Txt>
+          <View style={{ flex: 1, paddingBottom: 14 }}>
             <Txt v="eyebrow" color={p.gold}>
-              {tx('Nivel', 'Level')} {lp.level}
+              {tx('Rango actual', 'Current rank')}
             </Txt>
             <Txt v="title" italic style={{ marginTop: 4 }} numberOfLines={2}>
               {levelTitle(lp.level)}
             </Txt>
           </View>
         </View>
-        <View style={{ marginTop: 14, gap: 8 }}>
+        <View style={{ marginTop: 12, gap: 8 }}>
           <Bar value={lp.ratio} color={p.gold} height={6} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <Txt v="mono" tone="soft">
               {Math.floor(xp).toLocaleString(LOCALE)} XP
             </Txt>
             <Txt v="mono" tone="muted">
-              {Math.round(lp.toNext)} {tx('para Nv', 'to Lv')} {lp.level + 1}
+              {Math.round(lp.toNext).toLocaleString(LOCALE)} {tx('para Nv', 'to Lv')} {lp.level + 1}
             </Txt>
           </View>
         </View>
       </View>
 
       <SectionTitle>{`${tx('Reto', 'Challenge')} ${year}`}</SectionTitle>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-        <Ring size={92} stroke={8} value={thisYear.length / yearlyGoal}>
-          <Txt v="numeral" style={{ fontSize: 30, lineHeight: 34 }}>
-            {thisYear.length}
-          </Txt>
-          <Txt v="mono" tone="muted">
-            / {yearlyGoal}
-          </Txt>
-        </Ring>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Txt v="headline" style={{ fontSize: 18, lineHeight: 23 }}>
-            {thisYear.length >= yearlyGoal
-              ? tx('Reto superado', 'Challenge beaten')
-              : ahead >= 0
-                ? isEs ? (ahead >= 1 ? `${Math.floor(ahead)} por delante` : 'Al día') : ahead >= 1 ? `${Math.floor(ahead)} ahead` : 'On pace'
-                : tx(`1 libro cada ${pace} días`, `1 book every ${pace} days`)}
-          </Txt>
-          <Txt v="caption" tone="muted">
-            {tx(`Faltan ${Math.max(0, yearlyGoal - thisYear.length)} libros`, `${Math.max(0, yearlyGoal - thisYear.length)} books to go`)} · {365 - dayOfYear} {tx('días', 'days')}
-          </Txt>
-        </View>
-      </Card>
+      <Tap onPress={() => router.push('/profile')} scale={0.99} accessibilityRole="button" accessibilityLabel={tx('Ajustar reto anual en Perfil', 'Adjust yearly challenge in Profile')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Ring size={98} stroke={8} value={thisYear.length / yearlyGoal}>
+            <Txt v="numeral" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ fontSize: 28, lineHeight: 32, maxWidth: 64 }}>
+              {thisYear.length}
+            </Txt>
+            <Txt v="mono" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.15}>
+              / {yearlyGoal}
+            </Txt>
+          </Ring>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Txt v="headline" style={{ fontSize: 18, lineHeight: 23 }}>
+              {thisYear.length >= yearlyGoal
+                ? tx('Reto superado', 'Challenge beaten')
+                : ahead >= 0
+                  ? isEs ? (ahead >= 1 ? `${Math.floor(ahead)} por delante` : 'Al día') : ahead >= 1 ? `${Math.floor(ahead)} ahead` : 'On pace'
+                  : tx(`1 libro cada ${pace} ${plural(pace, ['día', 'días'], ['day', 'days'])}`, `1 book every ${pace} ${plural(pace, ['día', 'días'], ['day', 'days'])}`)}
+            </Txt>
+            <Txt v="caption" tone="muted">
+              {isEs
+                ? `${plural(booksLeft, ['Falta', 'Faltan'], ['1 book', 'books'])} ${booksLeft} ${plural(booksLeft, ['libro', 'libros'], ['book', 'books'])} en ${daysLeft} ${plural(daysLeft, ['día', 'días'], ['day', 'days'])}`
+                : `${booksLeft} ${plural(booksLeft, ['libro', 'libros'], ['book', 'books'])} to go in ${daysLeft} ${plural(daysLeft, ['día', 'días'], ['day', 'days'])}`}
+            </Txt>
+          </View>
+          <ChevronRight size={18} color={p.muted} />
+        </Card>
+      </Tap>
 
       <SectionTitle>{tx('Constancia', 'Consistency')}</SectionTitle>
       <Card>
@@ -166,7 +191,7 @@ export default function Trophies() {
               { label: tx('Racha', 'Streak'), value: `${streak}` },
               { label: tx('Mejor', 'Best'), value: `${Math.max(bestStreak, streak)}` },
               { label: tx('Horas', 'Hours'), value: `${Math.floor(totalSec / 3600)}` },
-              { label: tx('Páginas', 'Pages'), value: totalPages >= 1000 ? `${(totalPages / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${Math.floor(totalPages)}` },
+              { label: tx('Páginas', 'Pages'), value: pagesLabel },
             ]}
           />
         </View>
@@ -187,15 +212,15 @@ export default function Trophies() {
             {[...finished].reverse().map((f) => {
               const b = books[f.id];
               return b ? (
-                <View key={f.id} style={{ width: 76 }}>
+                <Tap key={f.id} onPress={() => router.push(`/reader/${b.id}`)} accessibilityRole="button" accessibilityLabel={b.title} style={{ width: 76 }}>
                   <Cover book={b} width={76} radius={5} />
-                  <Txt v="mono" tone="faint" style={{ fontSize: 9.5, marginTop: 4 }}>
+                  <Txt v="mono" tone="muted" style={{ fontSize: 10, marginTop: 4 }}>
                     {new Date(f.at).toLocaleDateString(LOCALE, {
                       day: 'numeric',
                       month: 'short',
                     })}
                   </Txt>
-                </View>
+                </Tap>
               ) : null;
             })}
           </View>

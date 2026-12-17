@@ -536,7 +536,7 @@ export default function ReaderScreen() {
           <Animated.View
             entering={FadeIn.duration(160)}
             exiting={FadeOut.duration(160)}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 6, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: theme.bg, }}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 6, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: theme.surface ?? theme.bg, borderBottomWidth: 1, borderBottomColor: theme.line ?? 'rgba(128,128,128,0.2)' }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Tap testID="reader-close" onPress={leave} accessibilityLabel={tx('Cerrar lectura', 'Close reading')} accessibilityRole="button" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -563,7 +563,7 @@ export default function ReaderScreen() {
           <Animated.View
             entering={FadeIn.duration(160)}
             exiting={FadeOut.duration(160)}
-            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingBottom: Math.max(insets.bottom, 12) + 6, paddingTop: 16, paddingHorizontal: 22, backgroundColor: theme.bg, gap: 14 }}
+            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingBottom: Math.max(insets.bottom, 12) + 6, paddingTop: 16, paddingHorizontal: 22, backgroundColor: theme.surface ?? theme.bg, borderTopWidth: 1, borderTopColor: theme.line ?? 'rgba(128,128,128,0.2)', gap: 12 }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt v="number" color={theme.text}>
@@ -585,17 +585,15 @@ export default function ReaderScreen() {
               </View>
             </View>
             <Bar value={pos} color={theme.accent} track={theme.line} height={4} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <GoalChip theme={theme} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                {!isPdf && content && (
-                  <Txt v="mono" color={theme.muted}>
-                    {tx('cap.', 'ch.')} {chapter + 1}/{content.chapters.length} · {formatMinutes(minsLeft)}
-                  </Txt>
-                )}
-                {canFinish && <Cta compact label={tx('Terminar', 'Finish')} onPress={finish} />}
-              </View>
+              {!isPdf && content && (
+                <Txt v="mono" color={theme.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {tx('cap.', 'ch.')} {chapter + 1}/{content.chapters.length}  {formatMinutes(minsLeft)}
+                </Txt>
+              )}
             </View>
+            {canFinish && <Cta compact label={tx('Terminar libro', 'Finish book')} onPress={finish} />}
           </Animated.View>
         </>
       )}

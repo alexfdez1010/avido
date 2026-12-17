@@ -21,7 +21,7 @@ function Pattern({ seed, w, h, hue }: { seed: string; w: number; h: number; hue:
     const r = w * (0.22 + rand() * 0.18);
     return (
       <Svg width={w} height={h} style={{ position: 'absolute' }}>
-        <Circle cx={w * (0.3 + rand() * 0.5)} cy={h * (0.62 + rand() * 0.14)} r={r} fill={ink} opacity={0.9} />
+        <Circle cx={w * (0.25 + rand() * 0.25)} cy={h * (0.72 + rand() * 0.12)} r={r} fill={ink} opacity={0.22} />
       </Svg>
     );
   }
@@ -29,8 +29,8 @@ function Pattern({ seed, w, h, hue }: { seed: string; w: number; h: number; hue:
   const s = w * (0.3 + rand() * 0.2);
   return (
     <Svg width={w} height={h} style={{ position: 'absolute' }}>
-      <Rect x={w - s - w * 0.1} y={h * 0.58} width={s} height={s} fill="none" stroke={ink} strokeWidth={1.6} transform={`rotate(${Math.round(rand() * 30 - 15)} ${w - s / 2} ${h * 0.58 + s / 2})`} />
-      <Circle cx={w * 0.22} cy={h * 0.82} r={w * 0.05} fill={ink} />
+      <Rect x={w - s - w * 0.1} y={h * 0.58} width={s} height={s} fill="none" stroke={ink} strokeWidth={1.6} opacity={0.28} transform={`rotate(${Math.round(rand() * 30 - 15)} ${w - s / 2} ${h * 0.58 + s / 2})`} />
+      <Circle cx={w * 0.22} cy={h * 0.82} r={w * 0.05} fill={ink} opacity={0.28} />
     </Svg>
   );
 }
@@ -55,15 +55,16 @@ export const Cover = memo(function Cover({ book, width, radius = 6 }: { book: Pi
       ) : (
         <>
           <Pattern seed={book.id} w={width} h={height} hue={book.hue} />
-          <View style={{ padding: small ? 7 : 12, paddingTop: small ? 9 : 16, flex: 1 }}>
+          <View style={{ padding: small ? 7 : 12, paddingTop: small ? 9 : 16, paddingBottom: book.format !== 'epub' ? 26 : small ? 8 : 12, flex: 1 }}>
             <Txt
-              numberOfLines={small ? 4 : 5}
+              numberOfLines={small ? 3 : 4}
+              maxFontSizeMultiplier={1.1}
               style={{ fontFamily: fonts.displayItalic, fontSize: small ? 11 : Math.max(13, width / 8), lineHeight: small ? 13 : Math.max(15, width / 6.6), color: hsl(book.hue, 30, 92) }}
             >
               {book.title}
             </Txt>
             {!!book.author && !small && (
-              <Txt numberOfLines={1} v="eyebrow" style={{ marginTop: 6, color: hsl(book.hue, 25, 70), fontSize: 8.5, letterSpacing: 1.2 }}>
+              <Txt numberOfLines={1} maxFontSizeMultiplier={1.1} v="eyebrow" style={{ marginTop: 6, color: hsl(book.hue, 25, 76), fontSize: 8.5, letterSpacing: 1.2 }}>
                 {book.author}
               </Txt>
             )}

@@ -52,21 +52,21 @@ export function Heatmap({ weeks = 17 }: { weeks?: number }) {
         ))}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-        <Txt v="mono" tone="faint" style={{ fontSize: 10 }}>
+        <Txt v="mono" tone="muted" style={{ fontSize: 10 }}>
           {monthShort(start)}
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Txt v="mono" tone="faint" style={{ fontSize: 10 }}>
+          <Txt v="mono" tone="muted" style={{ fontSize: 10 }}>
             {tx('menos', 'less')}
           </Txt>
           {[0, 0.2, 0.5, 0.8, 1.2].map((r) => (
             <View key={r} style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: shade(r * dailyGoalForDate(settings) * 60) }} />
           ))}
-          <Txt v="mono" tone="faint" style={{ fontSize: 10 }}>
+          <Txt v="mono" tone="muted" style={{ fontSize: 10 }}>
             {tx('meta', 'goal')}
           </Txt>
         </View>
-        <Txt v="mono" tone="faint" style={{ fontSize: 10 }}>
+        <Txt v="mono" tone="muted" style={{ fontSize: 10 }}>
           {tx('hoy', 'today')}
         </Txt>
       </View>

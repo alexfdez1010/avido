@@ -49,7 +49,7 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
           right: 0,
           height: insets.top,
           backgroundColor: p.bg,
-          opacity: 0.94,
+          opacity: 1,
         }}
       />
     </View>
@@ -132,22 +132,22 @@ export function SectionTitle({ children, right, first }: { children: React.React
 
 export function Stat({ value, label, accent }: { value: string; label: string; accent?: string }) {
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <Txt v="numeral" color={accent} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 24, lineHeight: 28 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <Txt v="numeral" color={accent} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.68} maxFontSizeMultiplier={1.2} style={{ fontSize: 23, lineHeight: 28 }}>
         {value}
       </Txt>
-      <Txt v="eyebrow" tone="muted" numberOfLines={1} style={{ fontSize: 9.5 }}>
+      <Txt v="eyebrow" tone="muted" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.15} style={{ fontSize: 9.5 }}>
         {label}
       </Txt>
     </View>
   );
 }
 
-export function StatRow({ items }: { items: { value: string; label: string; accent?: string }[] }) {
+export function StatRow({ items }: { items: { value: string; label: string; accent?: string; weight?: number }[] }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 14 }}>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
       {items.map((it) => (
-        <View key={it.label} style={{ flex: 1, flexDirection: 'row' }}>
+        <View key={it.label} style={{ flex: it.weight ?? 1, minWidth: 0, flexDirection: 'row' }}>
           <Stat {...it} />
         </View>
       ))}

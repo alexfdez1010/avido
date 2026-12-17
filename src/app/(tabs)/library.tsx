@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { BookOpen, Check, Compass, FolderOpen, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
+import { ArrowUpDown, BookOpen, Check, Compass, FolderOpen, LayoutGrid, List, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,15 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar, Cover, Cta, GUTTER, PageHeader, Sheet, TAB_BAR_SPACE, Tap, Txt } from '@/components/kit';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
-import { formatDuration } from '@/lib/dates';
+import { formatDurationCompact } from '@/lib/dates';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { deleteBook, pickFolder, scanLibrary } from '@/lib/library';
 import { clearBookCache } from '@/lib/paths';
 import type { Book } from '@/lib/types';
 import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
+import { useSettings, type LibrarySort } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { tx } from '@/i18n';
+import { LOCALE, plural, tx } from '@/i18n';
 
 type Filter = 'all' | 'reading' | 'new' | 'done';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -26,11 +27,19 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'done', label: tx('Terminados', 'Finished') },
 ];
 
+const SORTS: { id: LibrarySort; label: string }[] = [
+  { id: 'recent', label: tx('Recientes', 'Recent') },
+  { id: 'title', label: tx('Título', 'Title') },
+  { id: 'author', label: tx('Autor', 'Author') },
+  { id: 'progress', label: tx('Progreso', 'Progress') },
+];
+
 function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }) {
   const p = usePalette();
   const updateBook = useLibrary((s) => s.updateBook);
   if (!book) return <Sheet open={false} onClose={onClose}><View /></Sheet>;
   const pages = book.totalChars ? Math.round(book.totalChars / 1500) : book.pdfPages;
+  const mb = (book.size / 1024 / 1024).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
     <Sheet open={!!book} onClose={onClose}>
       <View style={{ width: '100%', paddingTop: 10 }}>
@@ -45,22 +54,22 @@ function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }
                 {book.author}
               </Txt>
             )}
-            <Txt v="mono" tone="faint" style={{ marginTop: 6 }} numberOfLines={1}>
-              {book.format.toUpperCase()} · {(book.size / 1024 / 1024).toFixed(1)} MB{pages ? ` · ~${pages} ${tx('pág', 'pp')}` : ''}
+            <Txt v="mono" tone="muted" style={{ marginTop: 6 }} numberOfLines={1}>
+              {book.format.toUpperCase()}  {mb} MB{pages ? `  ~${pages} ${tx('pág', 'pp')}` : ''}
             </Txt>
           </View>
         </View>
         <View style={{ flexDirection: 'row', marginTop: 20, gap: 10 }}>
           {[
             { k: tx('Progreso', 'Progress'), v: `${Math.floor(book.progress * 100)}%` },
-            { k: tx('Tiempo', 'Time'), v: book.readSeconds ? formatDuration(book.readSeconds) : '—' },
+            { k: tx('Tiempo', 'Time'), v: book.readSeconds ? formatDurationCompact(book.readSeconds) : '—' },
             { k: tx('Estado', 'Status'), v: book.finishedAt ? tx('Leído', 'Read') : book.lastOpenedAt ? tx('Leyendo', 'Reading') : tx('Nuevo', 'New') },
           ].map((s) => (
-            <View key={s.k} style={{ flex: 1, backgroundColor: p.raised, borderRadius: 12, padding: 12 }}>
-              <Txt v="eyebrow" tone="muted" style={{ fontSize: 9 }}>
+            <View key={s.k} style={{ flex: 1, minWidth: 0, backgroundColor: p.raised, borderRadius: 12, padding: 12 }}>
+              <Txt v="eyebrow" tone="muted" numberOfLines={1} style={{ fontSize: 9 }}>
                 {s.k}
               </Txt>
-              <Txt v="headline" style={{ marginTop: 4 }}>
+              <Txt v="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ marginTop: 4 }}>
                 {s.v}
               </Txt>
             </View>
@@ -156,9 +165,13 @@ export default function Library() {
   const folderName = useLibrary((s) => s.folderName);
   const folderUri = useLibrary((s) => s.folderUri);
   const scan = useScan();
+  const libraryView = useSettings((s) => s.libraryView);
+  const librarySort = useSettings((s) => s.librarySort);
+  const setSettings = useSettings((s) => s.set);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [selected, setSelected] = useState<Book | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
 
   const cols = 3;
   const gap = 16;
@@ -174,17 +187,39 @@ export default function Library() {
     return all
       .filter((b) => (filter === 'reading' ? b.lastOpenedAt && !b.finishedAt : filter === 'new' ? !b.lastOpenedAt && !b.finishedAt : filter === 'done' ? b.finishedAt : true))
       .filter((b) => !needle || b.title.toLowerCase().includes(needle) || b.author?.toLowerCase().includes(needle))
-      .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0) || a.title.localeCompare(b.title));
-  }, [all, filter, q]);
+      .sort((a, b) => {
+        if (librarySort === 'title') return a.title.localeCompare(b.title, LOCALE);
+        if (librarySort === 'author') return (a.author || a.title).localeCompare(b.author || b.title, LOCALE);
+        if (librarySort === 'progress') return b.progress - a.progress || a.title.localeCompare(b.title, LOCALE);
+        return (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0) || a.title.localeCompare(b.title, LOCALE);
+      });
+  }, [all, filter, librarySort, q]);
 
   const iconBtn = { width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: p.ink ? p.text : p.line, alignItems: 'center' as const, justifyContent: 'center' as const };
+  const booksSummary = `${counts.all} ${plural(counts.all, ['libro', 'libros'], ['book', 'books'])}${counts.done ? `  ${counts.done} ${plural(counts.done, ['leído', 'leídos'], ['read', 'read'])}` : ''}`;
   const header = (
     <View style={{ paddingTop: insets.top + 18 }}>
       <PageHeader
-        eyebrow={`${counts.all} ${tx('libros', 'books')}${counts.done ? ` · ${counts.done} ${tx('leídos', 'read')}` : ''}`}
+        eyebrow={booksSummary}
         title={tx('Biblioteca', 'Library')}
         right={
           <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Tap
+              testID="library-view-toggle"
+              onPress={() => setSettings({ libraryView: libraryView === 'grid' ? 'list' : 'grid' })}
+              accessibilityLabel={libraryView === 'grid' ? tx('Vista lista', 'List view') : tx('Vista cuadrícula', 'Grid view')}
+              style={iconBtn}
+            >
+              {libraryView === 'grid' ? <List size={18} color={p.soft} /> : <LayoutGrid size={18} color={p.soft} />}
+            </Tap>
+            <Tap
+              testID="library-sort-open"
+              onPress={() => setSortOpen(true)}
+              accessibilityLabel={tx('Ordenar biblioteca', 'Sort library')}
+              style={iconBtn}
+            >
+              <ArrowUpDown size={18} color={librarySort === 'recent' ? p.soft : p.ember} />
+            </Tap>
             <Tap onPress={() => scanLibrary()} accessibilityLabel={tx('Actualizar', 'Refresh')} style={iconBtn}>
               <RefreshCw size={18} color={p.soft} />
             </Tap>
@@ -196,12 +231,12 @@ export default function Library() {
       >
         <Tap onPress={pickFolder} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, minHeight: 48 }}>
           <FolderOpen size={15} color={p.ember} />
-          <Txt v="label" tone="ember" numberOfLines={1}>
+          <Txt v="label" tone="ember" numberOfLines={1} style={{ flexShrink: 1 }}>
             {folderName ?? tx('Elegir carpeta', 'Choose folder')}
           </Txt>
           {scan.scanning && (
             <Txt v="mono" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-              · {scan.message}
+              {scan.message}
             </Txt>
           )}
         </Tap>
@@ -230,7 +265,7 @@ export default function Library() {
               <Txt v="label" style={{ fontSize: 14, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.text : p.muted}>
                 {f.label}
               </Txt>
-              <Txt v="mono" style={{ fontSize: 10.5 }} color={on ? p.ember : p.faint}>
+              <Txt v="mono" style={{ fontSize: 10.5 }} color={on ? p.ember : p.muted}>
                 {counts[f.id]}
               </Txt>
             </Tap>
@@ -253,7 +288,7 @@ export default function Library() {
         {!!q.trim() && <Cta kind="quiet" label={tx('Borrar búsqueda', 'Clear search')} onPress={() => setQ('')} />}
         {folderUri && !q.trim() && filter !== 'all' && <Cta kind="quiet" label={tx('Ver todos los libros', 'Show all books')} onPress={() => setFilter('all')} />}
         {folderUri && !q.trim() && filter === 'all' && <Cta kind="quiet" label={tx('Actualizar biblioteca', 'Refresh library')} onPress={() => scanLibrary()} />}
-        {!folderUri && <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />}
+        {!folderUri && !q.trim() && <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />}
         {DISCOVER_ENABLED && !q.trim() && filter === 'all' && <Cta kind={folderUri ? 'primary' : 'ghost'} icon={<Compass size={18} color={folderUri ? p.onEmber : p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />}
       </View>
     </View>
@@ -262,17 +297,56 @@ export default function Library() {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <FlashList
+        key={libraryView}
         data={list}
-        numColumns={cols}
+        numColumns={libraryView === 'grid' ? cols : 1}
         keyExtractor={(b) => b.id}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: insets.bottom + TAB_BAR_SPACE + 24 }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => scanLibrary()} tintColor={p.ember} colors={[p.ember]} progressBackgroundColor={p.surface} />}
+        refreshControl={<RefreshControl refreshing={scan.scanning} onRefresh={() => scanLibrary()} tintColor={p.ember} colors={[p.ember]} progressBackgroundColor={p.surface} />}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        renderItem={({ item, index }) => (
+        renderItem={({ item, index }) =>
+          libraryView === 'list' ? (
+            <Tap
+              onPress={() => router.push(`/reader/${item.id}`)}
+              onLongPress={() => setSelected(item)}
+              delayLongPress={280}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}
+            >
+              <Cover book={item} width={54} radius={5} />
+              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                <Txt v="label" numberOfLines={2} style={{ fontFamily: fonts.uiBold, fontSize: 15, lineHeight: 19 }}>
+                  {item.title}
+                </Txt>
+                {!!item.author && (
+                  <Txt v="caption" tone="muted" numberOfLines={1}>
+                    {item.author}
+                  </Txt>
+                )}
+                {item.finishedAt ? (
+                  <Txt v="mono" color={p.mint} style={{ fontSize: 11 }}>
+                    {tx('Terminado', 'Finished')}
+                  </Txt>
+                ) : item.progress > 0 ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                    <View style={{ flex: 1 }}>
+                      <Bar value={item.progress} height={3} />
+                    </View>
+                    <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
+                      {Math.floor(item.progress * 100)}%
+                    </Txt>
+                  </View>
+                ) : (
+                  <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
+                    {tx('Sin empezar', 'Not started')}
+                  </Txt>
+                )}
+              </View>
+            </Tap>
+          ) : (
           <View style={{ flex: 1, alignItems: index % cols === 0 ? 'flex-start' : index % cols === cols - 1 ? 'flex-end' : 'center', marginBottom: 24 }}>
           <View style={{ width: cw }}>
             <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
@@ -302,10 +376,37 @@ export default function Library() {
             </Tap>
           </View>
           </View>
-        )}
+          )
+        }
       />
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg, opacity: 0.94 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg, opacity: 1 }} />
       <BookSheet book={selected} onClose={() => setSelected(null)} />
+      <Sheet open={sortOpen} onClose={() => setSortOpen(false)}>
+        <View style={{ width: '100%', paddingTop: 6, gap: 6 }}>
+          <Txt v="eyebrow" tone="muted" style={{ marginBottom: 6 }}>
+            {tx('Ordenar por', 'Sort by')}
+          </Txt>
+          {SORTS.map((opt) => {
+            const on = librarySort === opt.id;
+            return (
+              <Tap
+                key={opt.id}
+                feedback="select"
+                onPress={() => {
+                  setSettings({ librarySort: opt.id });
+                  setSortOpen(false);
+                }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? p.emberSoft : 'transparent' }}
+              >
+                <Txt v="label" color={on ? p.ember : p.text} style={{ fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
+                  {opt.label}
+                </Txt>
+                {on && <Check size={17} color={p.ember} />}
+              </Tap>
+            );
+          })}
+        </View>
+      </Sheet>
     </View>
   );
 }

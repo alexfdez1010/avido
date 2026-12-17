@@ -1,11 +1,12 @@
-import { Bell, BookMarked, Clock, Contrast, Download, FolderOpen, Mail, Minus, Moon, Plus, Shield, Sun, Upload, Vibrate } from 'lucide-react-native';
+import { Bell, BookMarked, Clock, Contrast, Download, FolderOpen, Mail, Moon, Pencil, Shield, Sun, Upload, Vibrate } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, Linking, View } from 'react-native';
 
-import { Card, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
+import { Card, Cta, PageHeader, Screen, SectionTitle, Sheet, StatRow, Stepper, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
 import { DailyGoalSettings } from '@/components/profile/daily-goal-settings';
+import { Input, InputField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { levelProgress, levelTitle } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
@@ -15,16 +16,17 @@ import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progre
 import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
+import { fonts } from '@/theme/fonts';
 import { isEs, LOCALE, plural, tx } from '@/i18n';
 
-function Row({ icon, title, hint, right, onPress, last, disabled, testID }: { icon: React.ReactNode; title: string; hint?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean; disabled?: boolean; testID?: string }) {
+function Row({ icon, title, hint, right, onPress, disabled, testID }: { icon: React.ReactNode; title: string; hint?: string; right?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string }) {
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingTop: 10, paddingBottom: last ? 10 : 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, minHeight: 60, paddingVertical: 12 }}>
       <View style={{ width: 24, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 120 }}>
         <Txt v="label">{title}</Txt>
         {!!hint && (
-          <Txt v="caption" tone="muted" numberOfLines={1}>
+          <Txt v="caption" tone="muted" numberOfLines={2}>
             {hint}
           </Txt>
         )}
@@ -35,29 +37,12 @@ function Row({ icon, title, hint, right, onPress, last, disabled, testID }: { ic
   return onPress ? <Tap testID={testID} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} scale={0.99} style={{ opacity: disabled ? 0.5 : 1 }}>{body}</Tap> : body;
 }
 
-function Stepper({ value, unit, onChange, step, min, max }: { value: number; unit: string; onChange: (v: number) => void; step: number; min: number; max: number }) {
-  const p = usePalette();
-  const btn = { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: p.ink ? p.text : p.line, alignItems: 'center' as const, justifyContent: 'center' as const };
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Tap feedback="select" onPress={() => onChange(Math.max(min, value - step))} style={btn}>
-        <Minus size={15} color={p.soft} />
-      </Tap>
-      <Txt v="mono" style={{ minWidth: 52, textAlign: 'center', fontSize: 13 }}>
-        {value}
-        {unit}
-      </Txt>
-      <Tap feedback="select" onPress={() => onChange(Math.min(max, value + step))} style={btn}>
-        <Plus size={15} color={p.soft} />
-      </Tap>
-    </View>
-  );
-}
-
 export default function Profile() {
   const p = usePalette();
   const [active, setActive] = useState(false);
   const [transferring, setTransferring] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const openExternal = async (url: string) => {
     try { await Linking.openURL(url); } catch {
       Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), url);
@@ -114,13 +99,25 @@ export default function Profile() {
   return (
     <Screen>
       <PageHeader
-        eyebrow={`${tx('Nv', 'Lv')} ${lp.level} · ${levelTitle(lp.level)}`}
+        eyebrow={`${tx('Nivel', 'Level')} ${lp.level}  ${levelTitle(lp.level)}`}
         title={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Txt v="display" numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1 }}>
-              {s.name || tx('Lector', 'Reader')}
-            </Txt>
-            <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: p.emberSoft, alignItems: 'center', justifyContent: 'center', marginTop: -24 }}>
+            <Tap
+              testID="profile-edit-name"
+              accessibilityRole="button"
+              accessibilityLabel={tx('Cambiar nombre de lector', 'Edit reader name')}
+              onPress={() => {
+                setNameDraft(s.name);
+                setEditingName(true);
+              }}
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}
+            >
+              <Txt v="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1 }}>
+                {s.name || tx('Lector', 'Reader')}
+              </Txt>
+              <Pencil size={16} color={p.muted} />
+            </Tap>
+            <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: p.emberSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Miga size={84} active={active} interactive />
             </View>
           </View>
@@ -139,22 +136,26 @@ export default function Profile() {
       </View>
 
       <SectionTitle>{tx('Retos', 'Challenges')}</SectionTitle>
-      <Card style={{ paddingVertical: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         <DailyGoalSettings />
-        <Row icon={<BookMarked size={17} color={p.gold} />} title={tx('Libros este año', 'Books this year')} last right={<Stepper value={s.yearlyGoal} unit="" step={1} min={1} max={200} onChange={(v) => s.set({ yearlyGoal: v })} />} />
+        <Row
+          icon={<BookMarked size={17} color={p.gold} />}
+          title={tx('Libros este año', 'Books this year')}
+          right={<Stepper value={s.yearlyGoal} step={1} min={1} max={200} display={`${s.yearlyGoal}`} label={tx('libros al año', 'books per year')} valueMinWidth={48} onChange={(v) => s.set({ yearlyGoal: v })} />}
+        />
       </Card>
 
       <SectionTitle>{tx('Copia de progreso', 'Progress backup')}</SectionTitle>
-      <Card style={{ paddingVertical: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         <Row testID="progress-export" disabled={transferring} icon={<Upload size={17} color={p.soft} />} title={tx('Exportar progreso', 'Export progress')} onPress={exportBackup} />
-        <Row testID="progress-import" disabled={transferring} icon={<Download size={17} color={p.soft} />} title={tx('Importar progreso', 'Import progress')} onPress={importBackup} last />
+        <Row testID="progress-import" disabled={transferring} icon={<Download size={17} color={p.soft} />} title={tx('Importar progreso', 'Import progress')} onPress={importBackup} />
       </Card>
       <Txt v="caption" tone="muted" style={{ marginTop: 10 }} accessibilityLiveRegion="polite">
         {transferring ? tx('Preparando copia…', 'Preparing backup…') : tx('Incluye posiciones, estadísticas, logros y objetivos. Guarda la copia fuera de la app; los libros no se incluyen.', 'Includes positions, statistics, achievements and goals. Save the backup outside the app; book files are not included.')}
       </Txt>
 
       <SectionTitle>{tx('Ajustes', 'Settings')}</SectionTitle>
-      <Card style={{ paddingVertical: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         <Row icon={<FolderOpen size={17} color={p.soft} />} title={tx('Carpeta de libros', 'Books folder')} hint={folderUri?.startsWith('file:///storage/') ? tx('Selecciona de nuevo para limitar el acceso', 'Select again to limit file access') : folderName ?? tx('Sin seleccionar', 'Not selected')} onPress={pickFolder} right={<Txt v="label" tone="ember">{tx('Cambiar', 'Change')}</Txt>} />
         <Row
           icon={<Bell size={17} color={p.soft} />}
@@ -171,10 +172,11 @@ export default function Profile() {
             right={
               <Stepper
                 value={s.reminderHour}
-                unit=":00"
                 step={1}
                 min={6}
                 max={23}
+                display={`${String(s.reminderHour).padStart(2, '0')}:00`}
+                label={tx('hora del aviso', 'reminder hour')}
                 onChange={(v) => {
                   s.set({ reminderHour: v });
                   setTimeout(scheduleReminders, 0);
@@ -187,7 +189,6 @@ export default function Profile() {
         <Row
           icon={<Contrast size={17} color={p.soft} />}
           title={tx('Tinta electrónica', 'E-ink screen')}
-          last={s.eink}
           right={sw(s.eink, (v) =>
             s.set({ eink: v, reader: { ...s.reader, theme: v ? 'eink' : s.reader.theme === 'eink' ? 'paper' : s.reader.theme, ...(v ? { layout: 'paged' as const } : {}) } })
           )}
@@ -196,16 +197,42 @@ export default function Profile() {
           <Row
             icon={s.mode === 'dark' ? <Moon size={17} color={p.soft} /> : <Sun size={17} color={p.soft} />}
             title={tx('Tema oscuro', 'Dark mode')}
-            last
             right={sw(s.mode === 'dark', (v) => s.set({ mode: v ? 'dark' : 'light' }))}
           />
         )}
       </Card>
       <SectionTitle>{tx('Acerca de Ávido', 'About Ávido')}</SectionTitle>
-      <Card style={{ paddingVertical: 0 }}>
+      <Card style={{ paddingVertical: 4 }}>
         <Row testID="privacy-policy" icon={<Shield size={17} color={p.soft} />} title={tx('Política de privacidad', 'Privacy policy')} onPress={() => openExternal(`https://avido.alejandrofernandezcamello.me/${isEs ? 'es' : 'en'}/privacy/`)} />
-        <Row icon={<Mail size={17} color={p.soft} />} title={tx('Soporte', 'Support')} hint="apps_alejandro@proton.me" onPress={() => openExternal('mailto:apps_alejandro@proton.me')} last />
+        <Row icon={<Mail size={17} color={p.soft} />} title={tx('Soporte', 'Support')} hint="apps_alejandro@proton.me" onPress={() => openExternal('mailto:apps_alejandro@proton.me')} />
       </Card>
+      <Sheet open={editingName} onClose={() => setEditingName(false)}>
+        <View style={{ width: '100%', paddingTop: 8, gap: 16 }}>
+          <Txt v="title">{tx('Tu nombre', 'Your name')}</Txt>
+          <Input style={{ borderWidth: 1, borderRadius: 14, borderColor: p.line, backgroundColor: p.bg, minHeight: 54, height: 'auto', paddingVertical: 4 }}>
+            <InputField
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              placeholder={tx('Lector', 'Reader')}
+              placeholderTextColor={p.muted}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                s.set({ name: nameDraft.trim() });
+                setEditingName(false);
+              }}
+              style={{ fontFamily: fonts.ui, fontSize: 17, color: p.text }}
+            />
+          </Input>
+          <Cta
+            label={tx('Guardar', 'Save')}
+            onPress={() => {
+              s.set({ name: nameDraft.trim() });
+              setEditingName(false);
+            }}
+          />
+        </View>
+      </Sheet>
     </Screen>
   );
 }
