@@ -12,11 +12,11 @@ import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
 import { fmtNum, LOCALE, tx } from '@/i18n';
 
-const RANGES: { id: StatsRange; label: string; title: string }[] = [
-  { id: 'week', label: tx('7 días', '7 days'), title: tx('Últimos 7 días', 'Last 7 days') },
-  { id: 'month', label: tx('30 días', '30 days'), title: tx('Últimos 30 días', 'Last 30 days') },
-  { id: 'year', label: tx('12 meses', '12 months'), title: tx('Últimos 12 meses', 'Last 12 months') },
-  { id: 'all', label: tx('Todo', 'All'), title: tx('Desde el principio', 'All time') },
+const RANGES: { id: StatsRange; label: string }[] = [
+  { id: 'week', label: tx('7 días', '7 days') },
+  { id: 'month', label: tx('30 días', '30 days') },
+  { id: 'year', label: tx('12 meses', '12 months') },
+  { id: 'all', label: tx('Todo', 'All') },
 ];
 
 const num = (n: number, digits = 0) => n.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -237,12 +237,12 @@ export default function Stats() {
     [books]
   );
 
-  const header = <PageHeader eyebrow={RANGES.find((r) => r.id === range)?.title} title={tx('Estadísticas', 'Stats')} />;
+  const header = <PageHeader title={tx('Estadísticas', 'Stats')} />;
 
   if (totalSec < 60) {
     return (
       <Screen>
-        <PageHeader eyebrow={tx('Todo se guarda en tu móvil', 'Everything stays on your phone')} title={tx('Estadísticas', 'Stats')} />
+        <PageHeader title={tx('Estadísticas', 'Stats')} />
         <View style={{ marginTop: 48, gap: 12 }}>
           <Txt v="title" italic>
             {tx('Aún no hay lecturas que contar', 'Nothing to count yet')}
@@ -310,7 +310,7 @@ export default function Stats() {
             <Delta value={relativeChange(st.pagesPerHour, prev?.pagesPerHour ?? null)} />
           </View>
           <View style={{ marginTop: 8 }}>
-            <Line label={tx('Palabras por minuto', 'Words per minute')} value={fmtNum(Math.round(st.wordsPerMin ?? 0))} hint={tx(`Estimado: ${fmtNum(CHARS_PER_PAGE)} caracteres por página`, `Estimate: ${fmtNum(CHARS_PER_PAGE)} characters per page`)} />
+            <Line label={tx('Palabras por minuto', 'Words per minute')} value={fmtNum(Math.round(st.wordsPerMin ?? 0))} />
             <Line label={tx('Minutos por página', 'Minutes per page')} value={minPerPage ? num(minPerPage, 1) : '–'} />
             <Line label={tx('Un libro de 300 páginas', 'A 300-page book')} value={formatDuration((300 / st.pagesPerHour) * 3600)} />
           </View>
@@ -372,7 +372,7 @@ export default function Stats() {
                     {b.title}
                   </Txt>
                   <Txt v="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-                    {formatDuration(b.readSeconds)} · {Math.floor(b.progress * 100)}%
+                    {formatDurationCompact(b.readSeconds)}  {Math.floor(b.progress * 100)}%
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
@@ -390,7 +390,7 @@ export default function Stats() {
       )}
 
       <Txt v="caption" tone="muted" style={{ marginTop: 32 }}>
-        {tx(`Una página equivale a ${fmtNum(CHARS_PER_PAGE)} caracteres (~${Math.round(CHARS_PER_PAGE / CHARS_PER_WORD)} palabras). Estos datos no salen de tu móvil.`, `A page is ${fmtNum(CHARS_PER_PAGE)} characters (~${Math.round(CHARS_PER_PAGE / CHARS_PER_WORD)} words). This data never leaves your phone.`)}
+        {tx(`1 página equivale a ${fmtNum(CHARS_PER_PAGE)} caracteres (~${Math.round(CHARS_PER_PAGE / CHARS_PER_WORD)} palabras).`, `1 page equals ${fmtNum(CHARS_PER_PAGE)} characters (~${Math.round(CHARS_PER_PAGE / CHARS_PER_WORD)} words).`)}
       </Txt>
     </Screen>
   );

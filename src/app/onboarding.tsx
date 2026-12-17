@@ -82,10 +82,7 @@ export default function Onboarding() {
       </View>
     </View>,
     <View key="1" style={{ flex: 1, justifyContent: 'center' }}>
-      <Txt v="eyebrow" tone="ember">
-        01  {tx('Presentaciones', 'Introductions')}
-      </Txt>
-      <Txt v="display" style={{ marginTop: 12 }}>
+      <Txt v="display">
         {tx('¿Cómo te llamamos?', 'What should we call you?')}
       </Txt>
       <Input style={{ marginTop: 28, borderWidth: 1, borderRadius: 12, borderCurve: 'continuous', borderColor: p.line, backgroundColor: p.surface, minHeight: 68, height: 'auto', paddingVertical: 8 }}>
@@ -102,10 +99,7 @@ export default function Onboarding() {
       </Input>
     </View>,
     <View key="2" style={{ flex: 1, justifyContent: 'center' }}>
-      <Txt v="eyebrow" tone="ember">
-        02  {tx('Meta diaria', 'Daily goal')}
-      </Txt>
-      <Txt v="display" style={{ marginTop: 12, marginBottom: 22 }}>
+      <Txt v="display" style={{ marginBottom: 22 }}>
         {tx('¿Cuánto lees al día?', 'How much will you read a day?')}
       </Txt>
       {GOALS.map((g) => (
@@ -113,10 +107,7 @@ export default function Onboarding() {
       ))}
     </View>,
     <View key="3" style={{ flex: 1, justifyContent: 'center' }}>
-      <Txt v="eyebrow" tone="ember">
-        03  {tx('Reto anual', 'Yearly challenge')}
-      </Txt>
-      <Txt v="display" style={{ marginTop: 12, marginBottom: 22 }}>
+      <Txt v="display" style={{ marginBottom: 22 }}>
         {tx('¿Cuántos libros este año?', 'How many books this year?')}
       </Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -139,10 +130,7 @@ export default function Onboarding() {
       </View>
     </View>,
     <View key="4" style={{ flex: 1, justifyContent: 'center' }}>
-      <Txt v="eyebrow" tone="ember">
-        04  {tx('Tu biblioteca', 'Your library')}
-      </Txt>
-      <Txt v="display" style={{ marginTop: 12 }}>
+      <Txt v="display">
         {tx('Elige la carpeta de tus libros', 'Pick your books folder')}
       </Txt>
       <Txt v="body" tone="soft" style={{ marginTop: 12 }}>

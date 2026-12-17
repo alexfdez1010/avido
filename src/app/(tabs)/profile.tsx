@@ -3,17 +3,15 @@ import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, Linking, View } from 'react-native';
 
-import { Card, Cta, PageHeader, Screen, SectionTitle, Sheet, StatRow, Stepper, Tap, Txt } from '@/components/kit';
+import { Card, Cta, PageHeader, Screen, SectionTitle, Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
 import { DailyGoalSettings } from '@/components/profile/daily-goal-settings';
 import { Input, InputField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { levelProgress, levelTitle } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
 import { pickFolder } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
 import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progress-transfer';
-import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
@@ -85,21 +83,13 @@ export default function Profile() {
   };
   useFocusEffect(useCallback(() => { setActive(true); return () => setActive(false); }, []));
   const s = useSettings();
-  const xp = useGame((g) => g.xp);
-  const days = useGame((g) => g.days);
-  const finished = useGame((g) => g.finished.length);
-  const totalSec = useGame((g) => g.totalSec);
   const folderName = useLibrary((l) => l.folderName);
   const folderUri = useLibrary((l) => l.folderUri);
-  const lp = levelProgress(xp);
-  const streak = computeStreak(days);
-  const activeDays = Object.values(days).filter((d) => d.sec > 0).length;
   const sw = (v: boolean, on: (v: boolean) => void) => <Switch value={v} onValueChange={on} trackColor={{ false: p.line, true: p.ember }} thumbColor="#fff" />;
 
   return (
     <Screen>
       <PageHeader
-        eyebrow={`${tx('Nivel', 'Level')} ${lp.level}  ${levelTitle(lp.level)}`}
         title={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Tap
@@ -117,25 +107,12 @@ export default function Profile() {
               </Txt>
               <Pencil size={16} color={p.muted} />
             </Tap>
-            <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: p.emberSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Miga size={84} active={active} interactive />
-            </View>
+            <Miga size={64} active={active} interactive />
           </View>
         }
       />
 
-      <View style={{ marginTop: 20 }}>
-        <StatRow
-          items={[
-            { label: tx('Libros', 'Books'), value: `${finished}` },
-            { label: tx('Racha', 'Streak'), value: `${streak}` },
-            { label: tx('Días', 'Days'), value: `${activeDays}` },
-            { label: tx('Horas', 'Hours'), value: `${Math.floor(totalSec / 3600)}` },
-          ]}
-        />
-      </View>
-
-      <SectionTitle>{tx('Retos', 'Challenges')}</SectionTitle>
+      <SectionTitle first>{tx('Retos', 'Challenges')}</SectionTitle>
       <Card style={{ paddingVertical: 4 }}>
         <DailyGoalSettings />
         <Row
@@ -151,7 +128,7 @@ export default function Profile() {
         <Row testID="progress-import" disabled={transferring} icon={<Download size={17} color={p.soft} />} title={tx('Importar progreso', 'Import progress')} onPress={importBackup} />
       </Card>
       <Txt v="caption" tone="muted" style={{ marginTop: 10 }} accessibilityLiveRegion="polite">
-        {transferring ? tx('Preparando copia…', 'Preparing backup…') : tx('Incluye posiciones, estadísticas, logros y objetivos. Guarda la copia fuera de la app; los libros no se incluyen.', 'Includes positions, statistics, achievements and goals. Save the backup outside the app; book files are not included.')}
+        {transferring ? tx('Preparando copia…', 'Preparing backup…') : tx('Posiciones, datos, logros y metas. Los archivos de libros no se incluyen.', 'Positions, stats, achievements and goals. Book files are not included.')}
       </Txt>
 
       <SectionTitle>{tx('Ajustes', 'Settings')}</SectionTitle>

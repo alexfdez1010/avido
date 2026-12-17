@@ -2,7 +2,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Bar, Card, Cover, Cta, Divider, Flame, GUTTER, PageHeader, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
@@ -10,7 +9,7 @@ import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
 import { WeekStrip } from '@/components/home/week-strip';
 import { levelProgress, streakMultiplier } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
-import { dayKey, formatLongDate, greeting } from '@/lib/dates';
+import { dayKey, greeting } from '@/lib/dates';
 import { dailyGoalForDate } from '@/lib/daily-goals';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { pickFolder } from '@/lib/library';
@@ -30,7 +29,6 @@ function Header() {
   const todayMet = useGame((s) => !!s.days[dayKey()]?.goalMet);
   return (
     <PageHeader
-      eyebrow={formatLongDate()}
       right={
         <Tap onPress={() => router.push('/trophies')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
@@ -79,9 +77,11 @@ function DayCard() {
           <Miga size={86} mood={met ? 'happy' : 'reading'} active={active} interactive />
         </Ring>
         <View style={{ flex: 1, gap: 4 }}>
-          <Txt v="eyebrow" color={met ? p.mint : p.muted}>
-            {met ? tx('Meta cumplida', 'Goal reached') : tx('Meta de hoy', "Today's goal")}
-          </Txt>
+          {met && (
+            <Txt v="eyebrow" color={p.mint}>
+              {tx('Meta cumplida', 'Goal reached')}
+            </Txt>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
             <Txt v="numeral" maxFontSizeMultiplier={1.25} style={{ fontSize: 40, lineHeight: 44 }}>
               {Math.floor(sec / 60)}
@@ -93,21 +93,25 @@ function DayCard() {
           <Txt v="caption" tone="soft">
             {met ? tx('Hoy ya cuenta para la racha', 'Today counts for your streak') : tx(`Te faltan ${left} min`, `${left} min to go`)}
           </Txt>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-            {mult > 1 && (
-              <View style={{ backgroundColor: p.goldSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
-                  XP ×{mult.toFixed(2)}
-                </Txt>
-              </View>
-            )}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.frostSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Snowflake size={11} color={p.frost} />
-              <Txt v="mono" color={p.frost} style={{ fontSize: 11 }}>
-                {freezes}
-              </Txt>
+          {(mult > 1 || freezes > 0) && (
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              {mult > 1 && (
+                <View style={{ backgroundColor: p.goldSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
+                    XP ×{mult.toFixed(2)}
+                  </Txt>
+                </View>
+              )}
+              {freezes > 0 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.frostSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Snowflake size={11} color={p.frost} />
+                  <Txt v="mono" color={p.frost} style={{ fontSize: 11 }}>
+                    {freezes}
+                  </Txt>
+                </View>
+              )}
             </View>
-          </View>
+          )}
         </View>
       </View>
       <Divider />
@@ -220,35 +224,35 @@ export default function Today() {
 
   return (
     <Screen>
-      <Animated.View entering={FadeIn.duration(180)}>
-        <Header />
-      </Animated.View>
-      <Animated.View entering={FadeIn.duration(180)}>
-        <SectionTitle first>{hero ? (current ? tx('Ahora leyendo', 'Now reading') : tx('Para empezar', 'Up next')) : tx('Tu biblioteca', 'Your library')}</SectionTitle>
-        {hero ? <NowReading key={hero.id} book={hero} /> : !folder ? <EmptyLibrary /> : (
-          <Card>
-            <Txt v="title">{tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
-            <View style={{ height: 16 }} />
-            <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />
-          </Card>
-        )}
-      </Animated.View>
-      <Animated.View entering={FadeIn.duration(180)}>
-        <SectionTitle>{tx('Tu día', 'Your day')}</SectionTitle>
-        <DayCard />
-      </Animated.View>
-      <Animated.View entering={FadeIn.duration(180)}>
-        <SectionTitle
-          right={
-            <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
-              {done}/{quests.length}  {tx('pleno +100 XP', 'all +100 XP')}
-            </Txt>
-          }
-        >
-          {tx('Misiones', 'Quests')}
-        </SectionTitle>
-        <QuestsCard />
-      </Animated.View>
+      <Header />
+      {hero && current ? (
+        <View style={{ marginTop: 6 }}>
+          <NowReading key={hero.id} book={hero} />
+        </View>
+      ) : (
+        <>
+          <SectionTitle first>{hero ? tx('Para empezar', 'Up next') : tx('Tu biblioteca', 'Your library')}</SectionTitle>
+          {hero ? <NowReading key={hero.id} book={hero} /> : !folder ? <EmptyLibrary /> : (
+            <Card>
+              <Txt v="title">{tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
+              <View style={{ height: 16 }} />
+              <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />
+            </Card>
+          )}
+        </>
+      )}
+      <SectionTitle>{tx('Tu día', 'Your day')}</SectionTitle>
+      <DayCard />
+      <SectionTitle
+        right={
+          <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
+            {done}/{quests.length}
+          </Txt>
+        }
+      >
+        {tx('Misiones', 'Quests')}
+      </SectionTitle>
+      <QuestsCard />
       {shelf.length > 0 && (
         <>
           <SectionTitle

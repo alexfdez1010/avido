@@ -10,7 +10,7 @@ import { readingFonts, type ReadingFontId } from '@/theme/fonts';
 import { readerThemes, type ReaderThemeId } from '@/theme/palette';
 import { LOCALE, tx } from '@/i18n';
 
-function Segmented<T extends string>({ options, value, onChange, fg, muted, line, accent }: { options: { id: T; label: string; hint: string }[]; value: T; onChange: (v: T) => void; fg: string; muted: string; line: string; accent: string }) {
+function Segmented<T extends string>({ options, value, onChange, fg, muted, line, accent }: { options: { id: T; label: string; hint?: string }[]; value: T; onChange: (v: T) => void; fg: string; muted: string; line: string; accent: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
       {options.map((o) => {
@@ -22,14 +22,16 @@ function Segmented<T extends string>({ options, value, onChange, fg, muted, line
             feedback="select"
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 2, borderColor: on ? accent : 'transparent', backgroundColor: on ? 'transparent' : line }}
+            style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 2, borderColor: on ? accent : 'transparent', backgroundColor: on ? 'transparent' : line, justifyContent: 'center' }}
           >
             <Txt v="label" color={fg}>
               {o.label}
             </Txt>
-            <Txt v="caption" color={muted}>
-              {o.hint}
-            </Txt>
+            {!!o.hint && (
+              <Txt v="caption" color={muted}>
+                {o.hint}
+              </Txt>
+            )}
           </Tap>
         );
       })}
@@ -151,12 +153,9 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
                     feedback="select"
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    style={{ width: '48.5%', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 2, borderColor: on ? t.accent : 'transparent', backgroundColor: on ? 'transparent' : t.line }}
+                    style={{ width: '48.5%', paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, borderWidth: 2, borderColor: on ? t.accent : 'transparent', backgroundColor: on ? 'transparent' : t.line }}
                   >
                     <Txt style={{ fontFamily: f.regular, fontSize: 19, color: t.text }}>{f.label}</Txt>
-                    <Txt v="caption" color={t.muted}>
-                      {f.hint}
-                    </Txt>
                   </Tap>
                 );
               })}
@@ -176,11 +175,9 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
                 {
                   id: 'paged',
                   label: tx('Páginas', 'Pages'),
-                  hint: Platform.OS === 'android' && r.volumeKeys
-                    ? tx('Toca o usa el volumen', 'Tap or use volume keys')
-                    : tx('Toca o desliza desde un lado', 'Tap or swipe from either side'),
+                  ...(Platform.OS === 'android' && r.volumeKeys ? { hint: tx('Toca o usa el volumen', 'Tap or use volume keys') } : {}),
                 },
-                { id: 'scroll', label: tx('Desplazamiento', 'Scroll'), hint: tx('Texto continuo', 'Continuous text') },
+                { id: 'scroll', label: tx('Desplazamiento', 'Scroll') },
               ]}
             />
           </>

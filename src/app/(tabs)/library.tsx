@@ -17,7 +17,7 @@ import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
 import { useSettings, type LibrarySort } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { LOCALE, plural, tx } from '@/i18n';
+import { LOCALE, tx } from '@/i18n';
 
 type Filter = 'all' | 'reading' | 'new' | 'done';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -39,7 +39,6 @@ function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }
   const updateBook = useLibrary((s) => s.updateBook);
   if (!book) return <Sheet open={false} onClose={onClose}><View /></Sheet>;
   const pages = book.totalChars ? Math.round(book.totalChars / 1500) : book.pdfPages;
-  const mb = (book.size / 1024 / 1024).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
     <Sheet open={!!book} onClose={onClose}>
       <View style={{ width: '100%', paddingTop: 10 }}>
@@ -55,7 +54,7 @@ function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }
               </Txt>
             )}
             <Txt v="mono" tone="muted" style={{ marginTop: 6 }} numberOfLines={1}>
-              {book.format.toUpperCase()}  {mb} MB{pages ? `  ~${pages} ${tx('pág', 'pp')}` : ''}
+              {book.format.toUpperCase()}{pages ? `  ~${pages} ${tx('pág', 'pp')}` : ''}
             </Txt>
           </View>
         </View>
@@ -178,10 +177,6 @@ export default function Library() {
   const cw = Math.floor((width - GUTTER * 2 - gap * (cols - 1)) / cols);
 
   const all = useMemo(() => Object.values(books).filter((b) => !b.missing), [books]);
-  const counts = useMemo(
-    () => ({ all: all.length, reading: all.filter((b) => b.lastOpenedAt && !b.finishedAt).length, new: all.filter((b) => !b.lastOpenedAt && !b.finishedAt).length, done: all.filter((b) => b.finishedAt).length }),
-    [all]
-  );
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all
@@ -195,15 +190,13 @@ export default function Library() {
       });
   }, [all, filter, librarySort, q]);
 
-  const iconBtn = { width: 48, height: 48, borderRadius: 14, borderWidth: 1, borderColor: p.ink ? p.text : p.line, alignItems: 'center' as const, justifyContent: 'center' as const };
-  const booksSummary = `${counts.all} ${plural(counts.all, ['libro', 'libros'], ['book', 'books'])}${counts.done ? `  ${counts.done} ${plural(counts.done, ['leído', 'leídos'], ['read', 'read'])}` : ''}`;
+  const iconBtn = { width: 44, height: 48, borderRadius: 14, borderWidth: p.ink ? 1 : 0, borderColor: p.ink ? p.text : 'transparent', alignItems: 'center' as const, justifyContent: 'center' as const };
   const header = (
     <View style={{ paddingTop: insets.top + 18 }}>
       <PageHeader
-        eyebrow={booksSummary}
         title={tx('Biblioteca', 'Library')}
         right={
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
             <Tap
               testID="library-view-toggle"
               onPress={() => setSettings({ libraryView: libraryView === 'grid' ? 'list' : 'grid' })}
@@ -261,12 +254,9 @@ export default function Library() {
         {FILTERS.map((f) => {
           const on = f.id === filter;
           return (
-            <Tap key={f.id} feedback="select" scale={0.98} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setFilter(f.id)} style={{ minHeight: 48, paddingHorizontal: 12, borderRadius: 12, backgroundColor: on ? p.emberSoft : p.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Tap key={f.id} feedback="select" scale={0.98} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setFilter(f.id)} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? p.emberSoft : p.surface, justifyContent: 'center' }}>
               <Txt v="label" style={{ fontSize: 14, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.text : p.muted}>
                 {f.label}
-              </Txt>
-              <Txt v="mono" style={{ fontSize: 10.5 }} color={on ? p.ember : p.muted}>
-                {counts[f.id]}
               </Txt>
             </Tap>
           );
@@ -351,13 +341,11 @@ export default function Library() {
           <View style={{ width: cw }}>
             <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
               <Cover book={item} width={cw} />
-              {item.finishedAt ? (
+              {item.finishedAt && (
                 <View style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: p.mint, alignItems: 'center', justifyContent: 'center' }}>
                   <Check size={13} color={p.bg} strokeWidth={3} />
                 </View>
-              ) : !item.lastOpenedAt ? (
-                <View style={{ position: 'absolute', top: -4, right: -4, width: 14, height: 14, borderRadius: 7, backgroundColor: p.ember, borderWidth: 3, borderColor: p.bg }} />
-              ) : null}
+              )}
             </Tap>
             {item.progress > 0 && !item.finishedAt && (
               <View style={{ marginTop: 8 }}>

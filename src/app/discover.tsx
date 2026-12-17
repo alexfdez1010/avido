@@ -160,10 +160,7 @@ function Discover() {
         <Tap onPress={() => router.back()} accessibilityLabel={tx('Volver', 'Back')} style={{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
           <ArrowLeft size={22} color={p.text} />
         </Tap>
-        <Txt v="eyebrow" tone="muted" style={{ marginTop: 4 }}>
-          {tx('Clásicos libres en Project Gutenberg', 'Free classics from Project Gutenberg')}
-        </Txt>
-        <Txt v="display" style={{ marginTop: 6 }}>{tx('Descubrir', 'Discover')}</Txt>
+        <Txt v="display" style={{ marginTop: 4 }}>{tx('Descubrir', 'Discover')}</Txt>
         <Txt v="caption" tone="muted" style={{ marginTop: 10 }}>
           {tx('Project Gutenberg recibe tus búsquedas, los libros solicitados y tu IP. Consulta derechos en tu país.', 'Project Gutenberg receives your searches, requested books and IP address. Check rights in your country.')}
         </Txt>
@@ -217,16 +214,9 @@ function Discover() {
     </View>
   );
 
-  const footer = loading || failed ? null : (
-    <View style={{ paddingVertical: 24, alignItems: 'center', gap: 16 }}>
-      {!!next && books.length > 0 && <ActivityIndicator color={p.ember} />}
-      {books.length > 0 && (
-        <Tap feedback={false} onPress={() => Linking.openURL('https://www.gutenberg.org')}>
-          <Txt v="mono" tone="muted">
-            Project Gutenberg
-          </Txt>
-        </Tap>
-      )}
+  const footer = loading || failed || !(next && books.length > 0) ? null : (
+    <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+      <ActivityIndicator color={p.ember} />
     </View>
   );
 

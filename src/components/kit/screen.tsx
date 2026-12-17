@@ -57,24 +57,28 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
 }
 
 export function PageHeader({ eyebrow, title, right, children }: { eyebrow?: React.ReactNode; title: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode }) {
+  const heading = typeof title === 'string' ? <Txt v="display">{title}</Txt> : title;
   return (
     <View style={{ paddingBottom: 16 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
-        {typeof eyebrow === 'string' ? (
-          <Txt v="eyebrow" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-            {eyebrow}
-          </Txt>
-        ) : (
-          <View style={{ flex: 1 }}>{eyebrow}</View>
-        )}
-        {right}
-      </View>
-      {typeof title === 'string' ? (
-        <Txt v="display" style={{ marginTop: 6 }}>
-          {title}
-        </Txt>
+      {eyebrow ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
+            {typeof eyebrow === 'string' ? (
+              <Txt v="eyebrow" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                {eyebrow}
+              </Txt>
+            ) : (
+              <View style={{ flex: 1 }}>{eyebrow}</View>
+            )}
+            {right}
+          </View>
+          <View style={{ marginTop: 6 }}>{heading}</View>
+        </>
       ) : (
-        <View style={{ marginTop: 6 }}>{title}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
+          <View style={{ flexShrink: 1, flexGrow: 1 }}>{heading}</View>
+          {right}
+        </View>
       )}
       {children}
     </View>

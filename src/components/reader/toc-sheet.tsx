@@ -4,7 +4,7 @@ import { FlatList, View } from 'react-native';
 import { Sheet, Tap, Txt } from '@/components/kit';
 import type { Chapter } from '@/lib/types';
 import type { ReaderTheme } from '@/theme/palette';
-import { plural, tx } from '@/i18n';
+import { tx } from '@/i18n';
 
 export function TocSheet({ open, onClose, chapters, current, theme, onPick }: { open: boolean; onClose: () => void; chapters: Chapter[]; current: number; theme: ReaderTheme; onPick: (i: number) => void }) {
   const listRef = useRef<FlatList<Chapter>>(null);
@@ -21,7 +21,7 @@ export function TocSheet({ open, onClose, chapters, current, theme, onPick }: { 
   return (
     <Sheet open={open} onClose={onClose} bg={theme.bg} fg={theme.muted} scroll={false} maxHeight="80%">
       <Txt v="eyebrow" color={theme.muted} style={{ marginTop: 8, marginBottom: 10 }}>
-        {tx('Índice', 'Contents')}  {chapters.length} {plural(chapters.length, ['capítulo', 'capítulos'], ['chapter', 'chapters'])}
+        {tx('Índice', 'Contents')}
       </Txt>
       <FlatList
         ref={listRef}

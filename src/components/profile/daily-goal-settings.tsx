@@ -47,7 +47,7 @@ export function DailyGoalSettings() {
         <CalendarDays size={18} color={p.soft} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="caption" tone="soft">{tx('Objetivos por día', 'Goals by weekday')}</Txt>
-          <Txt v="caption" tone="muted">{s.weeklyGoalsEnabled ? tx('Plan semanal activo', 'Weekly plan active') : tx('Opción avanzada', 'Advanced option')}</Txt>
+          {s.weeklyGoalsEnabled && <Txt v="caption" tone="muted">{tx('Plan semanal activo', 'Weekly plan active')}</Txt>}
         </View>
         {expanded ? <ChevronUp size={18} color={p.soft} /> : <ChevronDown size={18} color={p.soft} />}
       </Tap>

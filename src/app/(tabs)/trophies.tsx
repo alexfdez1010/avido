@@ -119,7 +119,7 @@ export default function Trophies() {
 
   return (
     <Screen>
-      <PageHeader eyebrow={`${nUnlocked} ${tx('de', 'of')} ${ACHIEVEMENTS.length} ${plural(ACHIEVEMENTS.length, ['logro', 'logros'], ['achievement', 'achievements'])}`} title={tx('Logros', 'Trophies')} />
+      <PageHeader title={tx('Logros', 'Trophies')} />
 
       <View style={{ marginTop: 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
@@ -132,11 +132,8 @@ export default function Trophies() {
           >
             {lp.level}
           </Txt>
-          <View style={{ flex: 1, paddingBottom: 14 }}>
-            <Txt v="eyebrow" color={p.gold}>
-              {tx('Rango actual', 'Current rank')}
-            </Txt>
-            <Txt v="title" italic style={{ marginTop: 4 }} numberOfLines={2}>
+          <View style={{ flex: 1, paddingBottom: 16 }}>
+            <Txt v="title" italic numberOfLines={2}>
               {levelTitle(lp.level)}
             </Txt>
           </View>
@@ -207,7 +204,7 @@ export default function Trophies() {
 
       {finished.length > 0 && (
         <>
-          <SectionTitle right={<Txt v="mono" tone="muted">{finished.length}</Txt>}>{tx('Terminados', 'Finished')}</SectionTitle>
+          <SectionTitle>{tx('Terminados', 'Finished')}</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {[...finished].reverse().map((f) => {
               const b = books[f.id];
