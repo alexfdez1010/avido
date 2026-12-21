@@ -18,7 +18,22 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   const enabledStates = [];
   let timerId = 0;
   let book = { id: 'novel', title: 'A book', format, progress: 0, maxProgress: 0, readSeconds: 0 };
-  const prefs = { theme: 'night', font: 'literata', size: 19, lineHeight: 1.62, margin: 24, layout, footer: { left: pure ? 'none' : 'percent', right: 'none', bar: !pure } };
+  const prefs = {
+    theme: 'night',
+    font: 'literata',
+    size: 19,
+    lineHeight: 1.62,
+    margin: 24,
+    justify: false,
+    indent: false,
+    layout,
+    tapZones: 'standard',
+    turnStyle: 'slide',
+    pinchZoom: true,
+    edgeDimmer: true,
+    dimmer: 0,
+    footer: { left: pure ? 'none' : 'percent', right: 'none', bar: !pure },
+  };
   const content = { totalChars: 3000, chapters: [{ title: 'First chapter', chars: 3000, blocks: [{ k: 'p', c: 1500, s: [{ t: 'First words' }] }, { k: 'p', c: 1500, s: [{ t: 'Last words' }] }] }] };
   const same = (a, b) => a && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const react = {
@@ -35,9 +50,16 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   const gesture = () => {
     const result = {};
     for (const method of ['maxDuration', 'maxDistance', 'runOnJS']) result[method] = () => result;
+    result.onStart = () => result;
+    result.onUpdate = () => result;
     result.onEnd = (callback) => { result.tap = callback; return result; };
     return result;
   };
+  const helperExports = {};
+  const helperSource = ts.transpileModule(readFileSync(path.join(__dirname, '../src/lib/reader-helpers.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  vm.runInNewContext(helperSource, { exports: helperExports });
   const jsx = (type, props) => ({ type, props });
   const imports = {
     react: { ...react, default: react },
@@ -47,15 +69,16 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     'expo-navigation-bar': { NavigationBar: 'NavigationBar' },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     'expo-router': { router: { back: () => backs++ }, useLocalSearchParams: () => ({ id: 'novel', targetMin }) },
-    'lucide-react-native': { ArrowLeft: 'ArrowLeft', ListTree: 'ListTree', Type: 'Type' },
-    'react-native': { View: 'View', ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: (_event, callback) => { backHandler = callback; return { remove() {} }; } } },
-    'react-native-gesture-handler': { Gesture: { Tap: gesture }, GestureDetector: 'GestureDetector' },
-    'react-native-reanimated': { default: { View: 'AnimatedView' }, FadeIn: { duration() {} }, FadeOut: { duration() {} } },
+    'lucide-react-native': { ArrowLeft: 'ArrowLeft', Bookmark: 'Bookmark', ListTree: 'ListTree', RotateCcw: 'RotateCcw', Type: 'Type', X: 'X' },
+    'react-native': { View: 'View', ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, StyleSheet: { absoluteFill: {} }, AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: (_event, callback) => { backHandler = callback; return { remove() {} }; } } },
+    'react-native-gesture-handler': { Gesture: { Tap: gesture, Pinch: gesture, Simultaneous: (a) => a }, GestureDetector: 'GestureDetector' },
+    'react-native-reanimated': { default: { View: 'AnimatedView' }, FadeIn: { duration() {} }, FadeOut: { duration() {} }, useAnimatedStyle: (fn) => fn(), useSharedValue: (v) => ({ get: () => v, set: () => {} }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 32, bottom: 24 }) },
-    '@/components/kit': Object.fromEntries(['Bar', 'Cta', 'Flame', 'Ring', 'Tap', 'Txt'].map((name) => [name, name])),
+    '@/components/kit': { ...Object.fromEntries(['Bar', 'Cta', 'Flame', 'Ring', 'Tap', 'Txt'].map((name) => [name, name])), haptic: () => {} },
     '@/components/reader/block-view': { BlockView: 'BlockView' },
     '@/components/reader/paged-view': { PagedView: 'PagedView' },
     '@/components/reader/reader-footer': { ReaderFooter: 'ReaderFooter', footerHeight: () => pure ? 0 : 20, formatMinutes: String },
+    '@/components/reader/reader-scrubber': { ReaderScrubber: 'ReaderScrubber' },
     '@/components/reader/live-toast': { LiveToast: 'LiveToast' },
     '@/components/reader/pdf-reader': { PdfReader: 'PdfReader' },
     '@/components/reader/settings-sheet': { ReaderSettingsSheet: 'ReaderSettingsSheet' },
@@ -64,14 +87,15 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/lib/content': { loadContent: () => loadError ? Promise.reject(new Error('Unreadable file')) : Promise.resolve(content) },
     '@/lib/daily-goals': { dailyGoalForDate: (s) => s.dailyGoalMin },
     '@/lib/dates': { dayKey: () => '2026-10-16', formatClock: String },
+    '@/lib/reader-helpers': helperExports,
     '@/lib/stats': { personalCharsPerMin: () => 1000 },
     '@/lib/reading-plan': { parseSessionTarget: () => targetMin == null ? null : Number(targetMin) },
     '@/lib/types': { CHARS_PER_PAGE: 1500, FINISH_THRESHOLD: 0.8 },
     '@/store/game': { useGame: Object.assign((select) => select(game), { getState: () => game }) },
     '@/store/library': { useLibrary: (select) => select({ books: { novel: book }, ...library }) },
-    '@/store/settings': { useSettings: (select) => select({ reader: prefs, eink: false }), footerEmpty: (footer) => footer.left === 'none' && footer.right === 'none' && !footer.bar },
+    '@/store/settings': { useSettings: (select) => select({ reader: prefs, setReader: (patch) => Object.assign(prefs, patch), eink: false }), footerEmpty: (footer) => footer.left === 'none' && footer.right === 'none' && !footer.bar, FONT_SIZE_MIN: 12, FONT_SIZE_MAX: 40 },
     '@/theme/fonts': { readingFonts: { literata: {} } },
-    '@/theme/palette': { readerThemes: { night: { bg: '#000', text: '#fff' } } },
+    '@/theme/palette': { readerThemes: { night: { id: 'night', bg: '#000', surface: '#111', text: '#fff', muted: '#999', line: '#222', accent: '#3d8', statusBar: 'light' } } },
     '@/i18n': { tx: (es) => es },
     '../../../modules/volume-keys': { captureVolumeKeys(callback) { volumeHandler = callback; return () => { volumeHandler = undefined; }; } },
   };
@@ -394,4 +418,30 @@ test('an explicit reminder is hidden while the app is in the background', async 
   app.tracker.isForeground = true;
   app.render();
   assert.equal(app.one('LiveToast').targetEnabled, true);
+});
+
+test('bookmark toggle adds and removes the current position cleanly', async () => {
+  const app = await setup({ pure: false });
+  app.reveal();
+  app.byId('reader-bookmark').onPress();
+  app.render();
+  assert.equal(app.book().bookmarks.length, 1);
+  assert.equal(app.book().bookmarks[0].chapter, 0);
+  assert.match(app.book().bookmarks[0].excerpt, /First words/);
+  app.byId('reader-bookmark').onPress();
+  app.render();
+  assert.equal(app.book().bookmarks.length, 0);
+});
+
+test('scrubber jump records jumpBack and restores the previous position', async () => {
+  const app = await setup({ pure: false });
+  app.reveal();
+  assert.equal(app.all('Tap').find((n) => n.props.testID === 'reader-jump-back'), undefined);
+  app.one('ReaderScrubber').onCommit(0.75);
+  app.render();
+  assert.equal(app.book().progress === 0, true);
+  assert.ok(app.byId('reader-jump-back'));
+  app.byId('reader-jump-back').onPress();
+  app.render();
+  assert.equal(app.all('Tap').find((n) => n.props.testID === 'reader-jump-back'), undefined);
 });

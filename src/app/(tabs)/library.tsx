@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { ArrowUpDown, BookOpen, Check, Compass, FolderOpen, LayoutGrid, List, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
+import { ArrowUpDown, BookOpen, Check, ChevronDown, Compass, FolderOpen, LayoutGrid, List, MoreVertical, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bar, Cover, Cta, GUTTER, PageHeader, Sheet, TAB_BAR_SPACE, Tap, Txt } from '@/components/kit';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
+import { LOCALE, plural, tx } from '@/i18n';
 import { formatDurationCompact } from '@/lib/dates';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { deleteBook, pickFolder, scanLibrary } from '@/lib/library';
@@ -17,7 +18,6 @@ import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
 import { useSettings, type LibrarySort } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { LOCALE, tx } from '@/i18n';
 
 type Filter = 'all' | 'reading' | 'new' | 'done';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -172,7 +172,7 @@ export default function Library() {
   const [selected, setSelected] = useState<Book | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
 
-  const cols = 3;
+  const cols = width >= 600 ? 3 : 2;
   const gap = 16;
   const cw = Math.floor((width - GUTTER * 2 - gap * (cols - 1)) / cols);
 
@@ -190,6 +190,7 @@ export default function Library() {
       });
   }, [all, filter, librarySort, q]);
 
+  const sortLabel = SORTS.find((s) => s.id === librarySort)?.label ?? SORTS[0].label;
   const iconBtn = { width: 44, height: 48, borderRadius: 14, borderWidth: p.ink ? 1 : 0, borderColor: p.ink ? p.text : 'transparent', alignItems: 'center' as const, justifyContent: 'center' as const };
   const header = (
     <View style={{ paddingTop: insets.top + 18 }}>
@@ -216,13 +217,15 @@ export default function Library() {
             <Tap onPress={() => scanLibrary()} accessibilityLabel={tx('Actualizar', 'Refresh')} style={iconBtn}>
               <RefreshCw size={18} color={p.soft} />
             </Tap>
-            {DISCOVER_ENABLED && <Tap onPress={() => router.push('/discover')} accessibilityLabel={tx('Descubrir', 'Discover')} style={[iconBtn, { backgroundColor: p.emberSoft, borderColor: 'transparent' }]}>
-              <Compass size={19} color={p.ember} />
-            </Tap>}
+            {DISCOVER_ENABLED && (
+              <Tap onPress={() => router.push('/discover')} accessibilityLabel={tx('Descubrir', 'Discover')} style={[iconBtn, { backgroundColor: p.emberSoft, borderColor: 'transparent' }]}>
+                <Compass size={19} color={p.ember} />
+              </Tap>
+            )}
           </View>
         }
       >
-        <Tap onPress={pickFolder} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, minHeight: 48 }}>
+        <Tap onPress={pickFolder} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 40 }}>
           <FolderOpen size={15} color={p.ember} />
           <Txt v="label" tone="ember" numberOfLines={1} style={{ flexShrink: 1 }}>
             {folderName ?? tx('Elegir carpeta', 'Choose folder')}
@@ -234,12 +237,12 @@ export default function Library() {
           )}
         </Tap>
         {scan.scanning && scan.progress > 0 && scan.progress < 1 && (
-          <View style={{ marginTop: 10 }}>
+          <View style={{ marginTop: 8 }}>
             <Bar value={scan.progress} height={3} />
           </View>
         )}
       </PageHeader>
-      <Input style={{ marginTop: 18, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
+      <Input style={{ marginTop: 10, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
         <InputSlot style={{ paddingLeft: 14 }}>
           <Search size={17} color={p.muted} />
         </InputSlot>
@@ -250,18 +253,45 @@ export default function Library() {
           </InputSlot>
         )}
       </Input>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginBottom: 22, marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
         {FILTERS.map((f) => {
           const on = f.id === filter;
           return (
-            <Tap key={f.id} feedback="select" scale={0.98} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setFilter(f.id)} style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? p.emberSoft : p.surface, justifyContent: 'center' }}>
-              <Txt v="label" style={{ fontSize: 14, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.text : p.muted}>
+            <Tap
+              key={f.id}
+              feedback="select"
+              scale={0.98}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => setFilter(f.id)}
+              style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: on ? p.text : p.surface, justifyContent: 'center' }}
+            >
+              <Txt v="label" style={{ fontSize: 13.5, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.bg : p.muted}>
                 {f.label}
               </Txt>
             </Tap>
           );
         })}
       </ScrollView>
+      {list.length > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 14 }}>
+          <Txt v="mono" tone="muted" style={{ fontSize: 11.5 }}>
+            {list.length} {plural(list.length, ['libro', 'libros'], ['book', 'books'])}
+          </Txt>
+          <Tap
+            feedback="select"
+            onPress={() => setSortOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={tx(`Orden actual: ${sortLabel}`, `Current sort: ${sortLabel}`)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34, paddingHorizontal: 10, borderRadius: 12, backgroundColor: p.surface }}
+          >
+            <Txt v="caption" tone={librarySort === 'recent' ? 'soft' : 'ember'} style={{ fontFamily: fonts.uiMedium }}>
+              {sortLabel}
+            </Txt>
+            <ChevronDown size={14} color={librarySort === 'recent' ? p.muted : p.ember} />
+          </Tap>
+        </View>
+      )}
     </View>
   );
 
@@ -287,7 +317,7 @@ export default function Library() {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <FlashList
-        key={libraryView}
+        key={`${libraryView}-${cols}`}
         data={list}
         numColumns={libraryView === 'grid' ? cols : 1}
         keyExtractor={(b) => b.id}
@@ -300,70 +330,92 @@ export default function Library() {
         showsVerticalScrollIndicator={false}
         renderItem={({ item, index }) =>
           libraryView === 'list' ? (
-            <Tap
-              onPress={() => router.push(`/reader/${item.id}`)}
-              onLongPress={() => setSelected(item)}
-              delayLongPress={280}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}
-            >
-              <Cover book={item} width={54} radius={5} />
-              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                <Txt v="label" numberOfLines={2} style={{ fontFamily: fonts.uiBold, fontSize: 15, lineHeight: 19 }}>
-                  {item.title}
-                </Txt>
-                {!!item.author && (
-                  <Txt v="caption" tone="muted" numberOfLines={1}>
-                    {item.author}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+              <Tap
+                onPress={() => router.push(`/reader/${item.id}`)}
+                onLongPress={() => setSelected(item)}
+                delayLongPress={280}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, minWidth: 0 }}
+              >
+                <Cover book={item} width={56} radius={5} />
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Txt v="label" numberOfLines={2} style={{ fontFamily: fonts.uiBold, fontSize: 15.5, lineHeight: 20 }}>
+                    {item.title}
                   </Txt>
-                )}
-                {item.finishedAt ? (
-                  <Txt v="mono" color={p.mint} style={{ fontSize: 11 }}>
-                    {tx('Terminado', 'Finished')}
-                  </Txt>
-                ) : item.progress > 0 ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                    <View style={{ flex: 1 }}>
-                      <Bar value={item.progress} height={3} />
-                    </View>
-                    <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
-                      {Math.floor(item.progress * 100)}%
+                  {!!item.author && (
+                    <Txt v="caption" tone="muted" numberOfLines={1}>
+                      {item.author}
                     </Txt>
-                  </View>
-                ) : (
-                  <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
-                    {tx('Sin empezar', 'Not started')}
-                  </Txt>
-                )}
-              </View>
-            </Tap>
-          ) : (
-          <View style={{ flex: 1, alignItems: index % cols === 0 ? 'flex-start' : index % cols === cols - 1 ? 'flex-end' : 'center', marginBottom: 24 }}>
-          <View style={{ width: cw }}>
-            <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
-              <Cover book={item} width={cw} />
-              {item.finishedAt && (
-                <View style={{ position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: p.mint, alignItems: 'center', justifyContent: 'center' }}>
-                  <Check size={13} color={p.bg} strokeWidth={3} />
+                  )}
+                  {item.finishedAt ? (
+                    <Txt v="mono" color={p.mint} style={{ fontSize: 11 }}>
+                      {tx('Terminado', 'Finished')}
+                    </Txt>
+                  ) : item.progress > 0 ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                      <View style={{ flex: 1 }}>
+                        <Bar value={item.progress} height={3} />
+                      </View>
+                      <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
+                        {Math.floor(item.progress * 100)}%
+                      </Txt>
+                    </View>
+                  ) : (
+                    <Txt v="mono" tone="muted" style={{ fontSize: 11 }}>
+                      {tx('Sin empezar', 'Not started')}
+                    </Txt>
+                  )}
                 </View>
-              )}
-            </Tap>
-            {item.progress > 0 && !item.finishedAt && (
-              <View style={{ marginTop: 8 }}>
-                <Bar value={item.progress} height={3} />
+              </Tap>
+              <Tap
+                onPress={() => setSelected(item)}
+                accessibilityRole="button"
+                accessibilityLabel={tx(`Opciones de ${item.title}`, `Options for ${item.title}`)}
+                feedback="select"
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <MoreVertical size={18} color={p.muted} />
+              </Tap>
+            </View>
+          ) : (
+            <View style={{ flex: 1, alignItems: index % cols === 0 ? 'flex-start' : index % cols === cols - 1 ? 'flex-end' : 'center', marginBottom: 24 }}>
+              <View style={{ width: cw }}>
+                <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
+                  <Cover book={item} width={cw} />
+                  {item.finishedAt && (
+                    <View style={{ position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: p.mint, alignItems: 'center', justifyContent: 'center' }}>
+                      <Check size={13} color={p.bg} strokeWidth={3} />
+                    </View>
+                  )}
+                </Tap>
+                {item.progress > 0 && !item.finishedAt && (
+                  <View style={{ marginTop: 8 }}>
+                    <Bar value={item.progress} height={3} />
+                  </View>
+                )}
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 8, gap: 4 }}>
+                  <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280} feedback={false} style={{ flex: 1, minWidth: 0 }}>
+                    <Txt v="label" numberOfLines={2} style={{ fontSize: 14.5, lineHeight: 19, fontFamily: fonts.uiBold }}>
+                      {item.title}
+                    </Txt>
+                    {!!item.author && (
+                      <Txt v="caption" tone="muted" numberOfLines={1} style={{ fontSize: 12.5, marginTop: 2 }}>
+                        {item.author}
+                      </Txt>
+                    )}
+                  </Tap>
+                  <Tap
+                    onPress={() => setSelected(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={tx(`Opciones de ${item.title}`, `Options for ${item.title}`)}
+                    feedback="select"
+                    style={{ width: 40, height: 40, marginRight: -8, marginTop: -4, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <MoreVertical size={17} color={p.muted} />
+                  </Tap>
+                </View>
               </View>
-            )}
-            <Tap onPress={() => setSelected(item)} feedback={false}>
-              <Txt v="label" numberOfLines={2} style={{ marginTop: 10, fontSize: 13.5, lineHeight: 17, fontFamily: fonts.uiBold }}>
-                {item.title}
-              </Txt>
-              {!!item.author && (
-                <Txt v="caption" tone="muted" numberOfLines={1} style={{ fontSize: 12, marginTop: 1 }}>
-                  {item.author}
-                </Txt>
-              )}
-            </Tap>
-          </View>
-          </View>
+            </View>
           )
         }
       />

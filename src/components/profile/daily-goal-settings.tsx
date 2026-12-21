@@ -62,7 +62,7 @@ export function DailyGoalSettings() {
               {[1, 2, 3, 4, 5, 6, 0].map((day) => {
                 const value = (s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin))[day];
                 return (
-                  <View key={day} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, minHeight: 60, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: day === today ? p.emberSoft : 'transparent' }}>
+                  <View key={day} style={{ flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', justifyContent: 'space-between', gap: 4, minHeight: 60, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: day === today ? p.emberSoft : 'transparent' }}>
                     <View style={{ flexShrink: 1, gap: 2 }}>
                       <Txt v="label" tone={day === today ? 'ember' : 'text'}>{names[day]}</Txt>
                       {day === today && <Txt v="caption" tone="soft">{tx('Hoy', 'Today')}</Txt>}

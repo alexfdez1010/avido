@@ -8,11 +8,19 @@ import { Heatmap } from '@/components/trophies/heatmap';
 import { ACHIEVEMENTS, type Achievement, type AchievementContext } from '@/game/achievements';
 import { levelProgress, levelTitle } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
+import { isEs, LOCALE, plural, tx } from '@/i18n';
 import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { isEs, LOCALE, plural, tx } from '@/i18n';
+
+type ShowcaseFilter = 'all' | 'unlocked' | 'upcoming';
+
+const SHOWCASE_FILTERS: { id: ShowcaseFilter; label: string }[] = [
+  { id: 'all', label: tx('Todos', 'All') },
+  { id: 'unlocked', label: tx('Logrados', 'Unlocked') },
+  { id: 'upcoming', label: tx('Próximos', 'Upcoming') },
+];
 
 function useContext(): AchievementContext {
   const g = useGame();
@@ -96,6 +104,7 @@ export default function Trophies() {
   const lp = levelProgress(xp);
   const streak = computeStreak(days);
   const [sel, setSel] = useState<Achievement | null>(null);
+  const [showcaseFilter, setShowcaseFilter] = useState<ShowcaseFilter>('all');
 
   const year = new Date().getFullYear();
   const thisYear = finished.filter((f) => new Date(f.at).getFullYear() === year);
@@ -104,12 +113,18 @@ export default function Trophies() {
   const ahead = thisYear.length - expected;
   const pace = Math.max(1, Math.floor((365 - dayOfYear) / Math.max(1, yearlyGoal - thisYear.length)));
   const nUnlocked = ACHIEVEMENTS.filter((a) => unlocked[a.id]).length;
-  const sorted = [...ACHIEVEMENTS].sort((a, b) => {
-    const ua = unlocked[a.id] ? 1 : 0;
-    const ub = unlocked[b.id] ? 1 : 0;
-    if (ua !== ub) return ub - ua;
-    return b.metric(ctx) / b.target - a.metric(ctx) / a.target;
-  });
+  const sorted = useMemo(
+    () =>
+      [...ACHIEVEMENTS]
+        .sort((a, b) => {
+          const ua = unlocked[a.id] ? 1 : 0;
+          const ub = unlocked[b.id] ? 1 : 0;
+          if (ua !== ub) return ub - ua;
+          return b.metric(ctx) / b.target - a.metric(ctx) / a.target;
+        })
+        .filter((a) => (showcaseFilter === 'unlocked' ? !!unlocked[a.id] : showcaseFilter === 'upcoming' ? !unlocked[a.id] : true)),
+    [ctx, showcaseFilter, unlocked]
+  );
 
   const booksLeft = Math.max(0, yearlyGoal - thisYear.length);
   const daysLeft = Math.max(0, 365 - dayOfYear);
@@ -196,11 +211,41 @@ export default function Trophies() {
       </Card>
 
       <SectionTitle right={<Txt v="mono" tone="muted">{nUnlocked}/{ACHIEVEMENTS.length}</Txt>}>{tx('Vitrina', 'Showcase')}</SectionTitle>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: '3.5%' }}>
-        {sorted.map((a) => (
-          <Badge key={a.id} a={a} unlocked={!!unlocked[a.id]} value={a.metric(ctx)} onPress={() => setSel(a)} />
-        ))}
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
+        {SHOWCASE_FILTERS.map((opt) => {
+          const on = showcaseFilter === opt.id;
+          return (
+            <Tap
+              key={opt.id}
+              feedback="select"
+              scale={0.98}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => setShowcaseFilter(opt.id)}
+              style={{ flex: 1, minHeight: 40, borderRadius: 20, backgroundColor: on ? p.text : p.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}
+            >
+              <Txt v="label" numberOfLines={1} color={on ? p.bg : p.muted} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
+                {opt.label}
+              </Txt>
+            </Tap>
+          );
+        })}
       </View>
+      {sorted.length === 0 ? (
+        <View style={{ paddingVertical: 28, alignItems: 'center' }}>
+          <Txt v="body" tone="muted" center>
+            {showcaseFilter === 'unlocked'
+              ? tx('Aún no has desbloqueado logros', 'No achievements unlocked yet')
+              : tx('Has desbloqueado toda la vitrina', 'Every achievement is unlocked')}
+          </Txt>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: '3.5%' }}>
+          {sorted.map((a) => (
+            <Badge key={a.id} a={a} unlocked={!!unlocked[a.id]} value={a.metric(ctx)} onPress={() => setSel(a)} />
+          ))}
+        </View>
+      )}
 
       {finished.length > 0 && (
         <>

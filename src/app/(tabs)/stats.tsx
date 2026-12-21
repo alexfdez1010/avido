@@ -2,15 +2,15 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { Cta, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
+import { Card, Cover, Cta, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
 import { usePalette } from '@/hooks/use-palette';
+import { fmtNum, LOCALE, tx } from '@/i18n';
 import { formatDuration, formatDurationCompact, monthShort, weekdayShort } from '@/lib/dates';
-import { CHARS_PER_PAGE } from '@/lib/types';
 import { CHARS_PER_WORD, peakHours, previousStats, rangeStats, relativeChange, type Bucket, type StatsRange } from '@/lib/stats';
+import { CHARS_PER_PAGE } from '@/lib/types';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
-import { fmtNum, LOCALE, tx } from '@/i18n';
 
 const RANGES: { id: StatsRange; label: string }[] = [
   { id: 'week', label: tx('7 días', '7 days') },
@@ -48,9 +48,9 @@ function RangePicker({ value, onChange }: { value: StatsRange; onChange: (r: Sta
             feedback="select"
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.text : p.surface }}
+            style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.text : p.surface }}
           >
-            <Txt v="label" numberOfLines={1} color={on ? p.bg : p.muted} style={{ fontSize: 13.5, fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
+            <Txt v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color={on ? p.bg : p.muted} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
               {r.label}
             </Txt>
           </Tap>
@@ -79,13 +79,13 @@ function PagesChart({ buckets, monthly }: { buckets: Bucket[]; monthly: boolean 
   const max = Math.max(1, ...values);
   const avg = values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
   const n = buckets.length;
-  const H = 132;
+  const H = 128;
   const avgBottom = avg > 0 ? Math.min(H - 4, Math.max(3, (avg / max) * (H - 4))) : 0;
   const activeBucket = selected !== null && buckets[selected] ? buckets[selected] : null;
   const activeLabel = activeBucket
     ? monthly
-      ? `${monthShort(activeBucket.start)}  ${pagesFmt(values[selected!])} ${tx('pág/día', 'pp/day')}  ${formatDurationCompact(activeBucket.sec)}`
-      : `${activeBucket.start.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}  ${pagesFmt(activeBucket.pages)} ${tx('pág', 'pp')}  ${formatDurationCompact(activeBucket.sec)}`
+      ? `${monthShort(activeBucket.start)}   ${pagesFmt(values[selected!])} ${tx('pág/día', 'pp/day')}   ${formatDurationCompact(activeBucket.sec)}`
+      : `${activeBucket.start.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}   ${pagesFmt(activeBucket.pages)} ${tx('pág', 'pp')}   ${formatDurationCompact(activeBucket.sec)}`
     : null;
 
   return (
@@ -157,17 +157,61 @@ function PagesChart({ buckets, monthly }: { buckets: Bucket[]; monthly: boolean 
   );
 }
 
-function MiniBars({ values, labels, axisLabels, highlight }: { values: number[]; labels?: (string | null)[]; axisLabels?: string[]; highlight?: (i: number) => boolean }) {
+function MiniBars({
+  values,
+  labels,
+  axisLabels,
+  highlight,
+  describeBar,
+}: {
+  values: number[];
+  labels?: (string | null)[];
+  axisLabels?: string[];
+  highlight?: (i: number) => boolean;
+  describeBar?: (i: number, value: number) => string;
+}) {
   const p = usePalette();
+  const [selected, setSelected] = useState<number | null>(null);
   const max = Math.max(1, ...values);
-  const H = 56;
+  const H = 60;
+  const readout = selected !== null && describeBar && selected < values.length ? describeBar(selected, values[selected]) : null;
   return (
     <View>
+      {readout && (
+        <Txt v="mono" tone="ember" style={{ fontSize: 11, marginBottom: 8 }}>
+          {readout}
+        </Txt>
+      )}
       <View style={{ height: H, flexDirection: 'row', alignItems: 'flex-end', gap: values.length > 12 ? 2 : 8 }}>
         {values.map((v, i) => {
-          const on = highlight?.(i) ?? false;
-          return (
-            <View key={i} style={{ flex: 1, height: v > 0 ? Math.max(3, (v / max) * H) : 2, borderRadius: 2, backgroundColor: v <= 0 ? (p.ink ? p.faint : p.raised) : on ? (p.ink ? p.text : p.ember) : p.ink ? p.muted : p.soft, opacity: v > 0 && !on && !p.ink ? 0.5 : 1 }} />
+          const on = selected === i || (selected === null && (highlight?.(i) ?? false));
+          const dimmed = selected !== null && selected !== i;
+          const bar = (
+            <View
+              style={{
+                height: v > 0 ? Math.max(3, (v / max) * H) : 2,
+                borderRadius: 2,
+                backgroundColor: v <= 0 ? (p.ink ? p.faint : p.raised) : on ? (p.ink ? p.text : p.ember) : p.ink ? p.muted : p.soft,
+                opacity: v <= 0 ? 1 : on || p.ink ? 1 : dimmed ? 0.28 : 0.5,
+              }}
+            />
+          );
+          return describeBar ? (
+            <Tap
+              key={i}
+              feedback="select"
+              scale={1}
+              accessibilityRole="button"
+              accessibilityState={{ selected: selected === i }}
+              onPress={() => setSelected((cur) => (cur === i ? null : i))}
+              style={{ flex: 1, height: H, justifyContent: 'flex-end' }}
+            >
+              {bar}
+            </Tap>
+          ) : (
+            <View key={i} style={{ flex: 1, height: H, justifyContent: 'flex-end' }}>
+              {bar}
+            </View>
           );
         })}
       </View>
@@ -184,7 +228,7 @@ function MiniBars({ values, labels, axisLabels, highlight }: { values: number[];
           {labels.map((l, i) => (
             <View key={i} style={{ flex: 1, alignItems: 'center' }}>
               {l ? (
-                <Txt v="mono" tone="muted" numberOfLines={1} style={{ fontSize: 10, width: 28, textAlign: 'center' }}>
+                <Txt v="mono" tone={selected === i ? 'text' : 'muted'} numberOfLines={1} style={{ fontSize: 10, width: 28, textAlign: 'center' }}>
                   {l}
                 </Txt>
               ) : null}
@@ -227,6 +271,10 @@ export default function Stats() {
   const prev = useMemo(() => previousStats(days, range), [days, range]);
   const peak = peakHours(st.hours);
   const weekdayMax = Math.max(...st.weekdays);
+  const weekdayNames = useMemo(
+    () => [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'long' })),
+    []
+  );
 
   const topBooks = useMemo(
     () =>
@@ -266,26 +314,28 @@ export default function Stats() {
       {header}
       <RangePicker value={range} onChange={setRange} />
 
-      <View style={{ marginTop: 28, flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-        <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 72, lineHeight: 82, letterSpacing: -2.2, paddingRight: 8, maxWidth: '48%', color: p.ink ? p.text : p.ember }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
-          {pagesFmt(st.pagesPerDay)}
-        </Txt>
-        <View style={{ flex: 1, paddingBottom: 12 }}>
-          <Txt v="headline">{tx('páginas al día', 'pages a day')}</Txt>
-          <Txt v="caption" tone="muted" style={{ marginTop: 2 }}>
-            {num(st.minPerDay)} {tx('min de media', 'min on average')}
+      <Card style={{ marginTop: 18, padding: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
+          <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 68, lineHeight: 76, letterSpacing: -2, paddingRight: 8, maxWidth: '48%', color: p.ink ? p.text : p.ember }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
+            {pagesFmt(st.pagesPerDay)}
           </Txt>
+          <View style={{ flex: 1, paddingBottom: 10 }}>
+            <Txt v="headline">{tx('páginas al día', 'pages a day')}</Txt>
+            <Txt v="caption" tone="muted" style={{ marginTop: 2 }}>
+              {num(st.minPerDay)} {tx('min de media', 'min on average')}
+            </Txt>
+          </View>
         </View>
-      </View>
-      <View style={{ marginTop: 4, minHeight: 16 }}>
-        <Delta value={relativeChange(st.pagesPerDay, prev?.pagesPerDay ?? null)} />
-      </View>
+        <View style={{ marginTop: 2, minHeight: 16 }}>
+          <Delta value={relativeChange(st.pagesPerDay, prev?.pagesPerDay ?? null)} />
+        </View>
+
+        <View style={{ marginTop: 20 }}>
+          <PagesChart key={range} buckets={st.buckets} monthly={st.monthly} />
+        </View>
+      </Card>
 
       <View style={{ marginTop: 22 }}>
-        <PagesChart key={range} buckets={st.buckets} monthly={st.monthly} />
-      </View>
-
-      <View style={{ marginTop: 26 }}>
         <StatRow
           items={[
             { value: fmtNum(Math.round(st.pages)), label: tx('páginas', 'pages') },
@@ -339,7 +389,13 @@ export default function Stats() {
           <Txt v="caption" tone="muted" style={{ marginTop: 2, marginBottom: 14 }}>
             {tx(`Tu franja favorita (${Math.round(peak.share * 100)}% del tiempo)`, `Your favourite window (${Math.round(peak.share * 100)}% of your time)`)}
           </Txt>
-          <MiniBars values={st.hours} axisLabels={['0h', '6h', '12h', '18h', '24h']} highlight={(h) => [0, 1, 2].some((k) => (peak.from + k) % 24 === h)} />
+          <MiniBars
+            key={`h-${range}`}
+            values={st.hours}
+            axisLabels={['0h', '6h', '12h', '18h', '24h']}
+            highlight={(h) => [0, 1, 2].some((k) => (peak.from + k) % 24 === h)}
+            describeBar={(h, sec) => `${pad2(h)} – ${pad2((h + 1) % 24)}   ${sec > 0 ? formatDurationCompact(sec) : tx('sin lectura', 'no reading')}`}
+          />
         </>
       ) : (
         <Txt v="body" tone="muted">
@@ -352,9 +408,11 @@ export default function Stats() {
             {tx('Días de la semana', 'Days of the week')}
           </Txt>
           <MiniBars
+            key={`w-${range}`}
             values={st.weekdays}
             labels={[0, 1, 2, 3, 4, 5, 6].map((i) => weekdayShort(new Date(2024, 0, 1 + i)).slice(0, 2))}
             highlight={(i) => st.weekdays[i] === weekdayMax}
+            describeBar={(i, sec) => `${weekdayNames[i]}   ${sec > 0 ? formatDurationCompact(sec) : tx('sin lectura', 'no reading')}`}
           />
         </View>
       )}
@@ -366,13 +424,14 @@ export default function Stats() {
             const pages = b.readPages ?? 0;
             const pph = b.readSeconds >= 600 && pages > 0 ? pages / (b.readSeconds / 3600) : null;
             return (
-              <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ minHeight: 56, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                <View style={{ flex: 1 }}>
+              <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ minHeight: 62, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                <Cover book={b} width={38} radius={4} />
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt v="label" numberOfLines={1}>
                     {b.title}
                   </Txt>
                   <Txt v="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-                    {formatDurationCompact(b.readSeconds)}  {Math.floor(b.progress * 100)}%
+                    {formatDurationCompact(b.readSeconds)}   {Math.floor(b.progress * 100)}%
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

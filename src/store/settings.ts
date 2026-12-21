@@ -15,12 +15,20 @@ export type ReaderPrefs = {
   margin: number;
   theme: ReaderThemeId;
   justify: boolean;
+  indent: boolean;
   volumeKeys: boolean;
   layout: ReaderLayout;
+  tapZones: TapZoneMode;
+  turnStyle: PageTurnStyle;
+  pinchZoom: boolean;
+  edgeDimmer: boolean;
+  dimmer: number;
   footer: ReaderFooter;
 };
 
 export type ReaderLayout = 'scroll' | 'paged';
+export type TapZoneMode = 'standard' | 'oneHand' | 'swipeOnly';
+export type PageTurnStyle = 'slide' | 'fade' | 'none';
 export type LibraryView = 'grid' | 'list';
 export type LibrarySort = 'recent' | 'title' | 'author' | 'progress';
 
@@ -85,7 +93,23 @@ export const useSettings = create<SettingsState>()(
       haptics: true,
       libraryView: 'grid',
       librarySort: 'recent',
-      reader: { font: 'literata', size: 19, lineHeight: 1.62, margin: 24, theme: EINK ? 'eink' : 'night', justify: false, volumeKeys: false, layout: EINK ? 'paged' : 'scroll', footer: DEFAULT_FOOTER },
+      reader: {
+        font: 'literata',
+        size: 19,
+        lineHeight: 1.62,
+        margin: 24,
+        theme: EINK ? 'eink' : 'night',
+        justify: false,
+        indent: false,
+        volumeKeys: false,
+        layout: EINK ? 'paged' : 'scroll',
+        tapZones: 'standard',
+        turnStyle: EINK ? 'none' : 'slide',
+        pinchZoom: true,
+        edgeDimmer: true,
+        dimmer: 0,
+        footer: DEFAULT_FOOTER,
+      },
       set: (patch) => set(patch),
       setReader: (patch) => set((s) => ({ reader: { ...s.reader, ...patch } })),
     }),
@@ -100,7 +124,17 @@ export const useSettings = create<SettingsState>()(
           librarySort: p.librarySort && ['recent', 'title', 'author', 'progress'].includes(p.librarySort) ? p.librarySort : 'recent',
           weeklyGoalsEnabled: p.weeklyGoalsEnabled === true && isWeekGoals(p.weeklyGoalMin),
           weeklyGoalMin: isWeekGoals(p.weeklyGoalMin) ? p.weeklyGoalMin : null,
-          reader: { ...current.reader, ...p.reader, footer: { ...current.reader.footer, ...p.reader?.footer } } };
+          reader: {
+            ...current.reader,
+            ...p.reader,
+            tapZones: p.reader?.tapZones && ['standard', 'oneHand', 'swipeOnly'].includes(p.reader.tapZones) ? p.reader.tapZones : current.reader.tapZones,
+            turnStyle: p.reader?.turnStyle && ['slide', 'fade', 'none'].includes(p.reader.turnStyle) ? p.reader.turnStyle : current.reader.turnStyle,
+            pinchZoom: typeof p.reader?.pinchZoom === 'boolean' ? p.reader.pinchZoom : current.reader.pinchZoom,
+            edgeDimmer: typeof p.reader?.edgeDimmer === 'boolean' ? p.reader.edgeDimmer : current.reader.edgeDimmer,
+            dimmer: typeof p.reader?.dimmer === 'number' && Number.isFinite(p.reader.dimmer) ? Math.min(0.68, Math.max(0, Math.round(p.reader.dimmer * 100) / 100)) : 0,
+            indent: typeof p.reader?.indent === 'boolean' ? p.reader.indent : false,
+            footer: { ...current.reader.footer, ...p.reader?.footer },
+          } };
       },
     }
   )

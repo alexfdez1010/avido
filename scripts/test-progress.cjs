@@ -292,3 +292,13 @@ for (const invalid of [[], [20], [20,20,20,20,20,20,0], [20,20,20,20,20,20,181],
   data.profile.weeklyGoalMin = invalid;
   assert.throws(() => api.validateProgressBackup(data), /weekly goals/);
 });
+
+test('optional book bookmarks roundtrip cleanly and reject invalid entries', async () => {
+  const data = fixture();
+  data.books[0].bookmarks = [{ id: 'bm-1', chapter: 0, block: 2, progress: 0.4, excerpt: 'A passage', createdAt: 100 }];
+  assert.deepEqual(plain(await api.decodeProgressBackup(await api.encodeProgressBackup(data))), data);
+
+  const bad = fixture();
+  bad.books[0].bookmarks = [{ id: '../bad', chapter: 0, block: 0, progress: 0.5, excerpt: 'x', createdAt: 10 }];
+  assert.throws(() => api.validateProgressBackup(bad));
+});

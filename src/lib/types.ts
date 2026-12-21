@@ -2,6 +2,16 @@ export type BookFormat = 'epub' | 'pdf' | 'txt' | 'md';
 
 export type BookLocation = { chapter: number; block: number };
 
+export type Bookmark = {
+  id: string;
+  chapter: number;
+  block: number;
+  pdfPage?: number;
+  progress: number;
+  excerpt: string;
+  createdAt: number;
+};
+
 export type Book = {
   id: string;
   uri: string;
@@ -19,6 +29,7 @@ export type Book = {
   progress: number;
   maxProgress: number;
   location?: BookLocation;
+  bookmarks?: Bookmark[];
   pdfPage?: number;
   pdfPages?: number;
   totalChars?: number;

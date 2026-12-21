@@ -26,7 +26,7 @@ function TabBar({ state, navigation }: TabBarProps) {
         right: 0,
         bottom: 0,
         paddingBottom: insets.bottom,
-        backgroundColor: p.bg,
+        backgroundColor: p.surface,
       }}
     >
       <View style={{ flexDirection: 'row', height: TAB_BAR_HEIGHT, paddingHorizontal: 8 }}>

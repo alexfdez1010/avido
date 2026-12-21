@@ -1,18 +1,19 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { Txt } from '@/components/kit';
+import { haptic, Txt } from '@/components/kit';
 import { usePalette } from '@/hooks/use-palette';
-import { addDays, dayKey, monthShort } from '@/lib/dates';
+import { LOCALE, tx } from '@/i18n';
 import { dailyGoalForDate } from '@/lib/daily-goals';
+import { addDays, dayKey, formatDurationCompact, monthShort } from '@/lib/dates';
 import { useGame } from '@/store/game';
 import { useSettings } from '@/store/settings';
-import { tx } from '@/i18n';
 
 export function Heatmap({ weeks = 17 }: { weeks?: number }) {
   const p = usePalette();
   const days = useGame((s) => s.days);
   const settings = useSettings();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const today = new Date();
   const todayKey = dayKey(today);
   const lastMonday = addDays(today, -((today.getDay() + 6) % 7));
@@ -26,26 +27,52 @@ export function Heatmap({ weeks = 17 }: { weeks?: number }) {
     if (r < 1) return p.heat[2];
     return p.ember;
   };
+  const selectedLog = selectedKey ? days[selectedKey] : undefined;
+  const selectedLabel = selectedKey
+    ? (() => {
+        const [y, m, d] = selectedKey.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const dateStr = dt.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+        if (selectedLog?.sec) {
+          return `${dateStr}   ${formatDurationCompact(selectedLog.sec)}${selectedLog.goalMet ? `   ${tx('meta cumplida', 'goal reached')}` : ''}`;
+        }
+        return `${dateStr}   ${tx('sin lectura', 'no reading')}`;
+      })()
+    : null;
+
   return (
     <View>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {cols.map((col, i) => (
-          <View key={i} style={{ flex: 1, gap: 4 }}>
+          <View key={i} style={{ flex: 1, minWidth: 0, gap: 4 }}>
             {col.map((d) => {
               const key = dayKey(d);
               const log = days[key];
               const future = d > today && key !== todayKey;
+              const isSelected = selectedKey === key;
               return (
-                <View
+                <Pressable
                   key={key}
-                  style={{
-                    aspectRatio: 1,
-                    borderRadius: 4,
-                    backgroundColor: future ? 'transparent' : log?.frozen && !log.goalMet ? p.frostSoft : log?.goalMet ? p.ember : shade(log?.sec ?? 0, d),
-                    borderWidth: key === todayKey ? 1.5 : 0,
-                    borderColor: p.text,
+                  disabled={future}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={key}
+                  onPress={() => {
+                    haptic('select');
+                    setSelectedKey((cur) => (cur === key ? null : key));
                   }}
-                />
+                  style={{ width: '100%', aspectRatio: 1 }}
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      borderRadius: 4,
+                      backgroundColor: future ? 'transparent' : log?.frozen && !log.goalMet ? p.frostSoft : log?.goalMet ? p.ember : shade(log?.sec ?? 0, d),
+                      borderWidth: isSelected ? 2 : key === todayKey ? 1.5 : 0,
+                      borderColor: isSelected ? (p.ink ? p.text : p.ember) : p.text,
+                    }}
+                  />
+                </Pressable>
               );
             })}
           </View>
@@ -70,6 +97,13 @@ export function Heatmap({ weeks = 17 }: { weeks?: number }) {
           {tx('hoy', 'today')}
         </Txt>
       </View>
+      {selectedLabel && (
+        <View style={{ marginTop: 8, alignItems: 'center' }}>
+          <Txt v="mono" tone="ember" style={{ fontSize: 11 }}>
+            {selectedLabel}
+          </Txt>
+        </View>
+      )}
     </View>
   );
 }

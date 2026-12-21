@@ -3,50 +3,54 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { NavigationBar } from 'expo-navigation-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, ListTree, Type } from 'lucide-react-native';
+import { ArrowLeft, Bookmark as BookmarkIcon, ListTree, RotateCcw, Type, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Platform, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bar, Cta, Flame, Ring, Tap, Txt } from '@/components/kit';
+import { Cta, Flame, Ring, Tap, Txt, haptic } from '@/components/kit';
 import { BlockView, type BlockStyle, type OnLines } from '@/components/reader/block-view';
-import { PagedView } from '@/components/reader/paged-view';
-import { ReaderFooter, footerHeight, formatMinutes } from '@/components/reader/reader-footer';
 import { LiveToast } from '@/components/reader/live-toast';
+import { PagedView } from '@/components/reader/paged-view';
 import { PdfReader } from '@/components/reader/pdf-reader';
+import { ReaderFooter, footerHeight, formatMinutes } from '@/components/reader/reader-footer';
+import { ReaderScrubber } from '@/components/reader/reader-scrubber';
 import { ReaderSettingsSheet } from '@/components/reader/settings-sheet';
-import { TocSheet } from '@/components/reader/toc-sheet';
+import { TocSheet, type NavTab } from '@/components/reader/toc-sheet';
 import { useReadingTracker } from '@/hooks/use-reading-tracker';
+import { tx } from '@/i18n';
 import { loadContent } from '@/lib/content';
-import { dayKey, formatClock } from '@/lib/dates';
 import { dailyGoalForDate } from '@/lib/daily-goals';
-import { personalCharsPerMin } from '@/lib/stats';
+import { dayKey, formatClock } from '@/lib/dates';
+import { bookmarkExcerpt, clampDimmer, clampFontSize, findMatchingBookmark, locationForProgress, DIMMER_MAX } from '@/lib/reader-helpers';
 import { parseSessionTarget } from '@/lib/reading-plan';
-import type { Block, Book, BookContent } from '@/lib/types';
+import { personalCharsPerMin } from '@/lib/stats';
+import type { Block, Book, BookContent, Bookmark } from '@/lib/types';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD } from '@/lib/types';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
-import { footerEmpty, useSettings } from '@/store/settings';
+import { FONT_SIZE_MAX, FONT_SIZE_MIN, footerEmpty, useSettings } from '@/store/settings';
 import { readingFonts } from '@/theme/fonts';
 import { readerThemes, type ReaderTheme } from '@/theme/palette';
-import { tx } from '@/i18n';
 import { captureVolumeKeys } from '../../../modules/volume-keys';
 
 type Item = { key: string; chars: number; type: 'head'; ch: number } | { key: string; chars: number; type: 'block'; ch: number; block: Block; i: number } | { key: string; chars: number; type: 'foot' };
-
+type SheetState = 'none' | 'settings' | NavTab;
+type JumpBack = { chapter: number; block: number; pdfPage?: number; progress: number; label: string };
+type GestureBadge = { kind: 'size' | 'dimmer'; text: string };
 
 function GoalChip({ theme }: { theme: ReaderTheme }) {
   const goal = useSettings((s) => dailyGoalForDate(s));
   const sec = useGame((s) => s.days[dayKey()]?.sec ?? 0);
   const met = sec >= goal * 60;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Ring size={26} stroke={3.5} value={sec / (goal * 60)} color={theme.accent} track={theme.line}>
-        {met ? <Flame size={12} /> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Ring size={22} stroke={3} value={sec / (goal * 60)} color={theme.accent} track={theme.line}>
+        {met ? <Flame size={11} /> : null}
       </Ring>
-      <Txt v="mono" color={theme.muted}>
+      <Txt v="mono" color={theme.muted} style={{ fontSize: 11 }}>
         {Math.floor(sec / 60)}/{goal} min
       </Txt>
     </View>
@@ -60,16 +64,19 @@ export default function ReaderScreen() {
   const book = useLibrary((s) => s.books[id]);
   const updateBook = useLibrary((s) => s.updateBook);
   const prefs = useSettings((s) => s.reader);
+  const setReader = useSettings((s) => s.setReader);
   const eink = useSettings((s) => s.eink);
   const theme = readerThemes[prefs.theme];
+  const isEink = eink || prefs.theme === 'eink';
   const insets = useSafeAreaInsets();
 
   const [content, setContent] = useState<BookContent | null>(null);
   const [loadPct, setLoadPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [chapter, setChapter] = useState(book?.location?.chapter ?? 0);
+  const [blockPos, setBlockPos] = useState(book?.location?.block ?? 0);
   const [chrome, setChrome] = useState(false);
-  const [sheet, setSheet] = useState<'none' | 'settings' | 'toc'>('none');
+  const [sheet, setSheet] = useState<SheetState>('none');
   const [pdfReady, setPdfReady] = useState(false);
   const textOnly = footerEmpty(prefs.footer);
   const [pos, setPos] = useState(book?.progress ?? 0);
@@ -78,6 +85,11 @@ export default function ReaderScreen() {
   const maxRef = useRef(book?.maxProgress ?? 0);
   const [initialBlock, setInitialBlock] = useState(book?.location?.block ?? 0);
   const [enterAtEnd, setEnterAtEnd] = useState(false);
+  const [jumpNonce, setJumpNonce] = useState(0);
+  const [jumpBack, setJumpBack] = useState<JumpBack | null>(null);
+  const [gestureBadge, setGestureBadge] = useState<GestureBadge | null>(null);
+  const badgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const paged = prefs.layout === 'paged';
   const volumeKeys = Platform.OS === 'android' && prefs.volumeKeys;
   const charsPerMin = useMemo(() => personalCharsPerMin(useGame.getState().days), []);
@@ -87,6 +99,31 @@ export default function ReaderScreen() {
   const viewH = useRef(0);
   const viewW = useRef(0);
   const contentH = useRef(0);
+
+  const dimmerSV = useSharedValue(isEink ? 0 : prefs.dimmer);
+  const dimmerStartRef = useRef(prefs.dimmer);
+  const dimmerLiveRef = useRef(prefs.dimmer);
+  const pinchStartRef = useRef(prefs.size);
+  const pinchLastRef = useRef(prefs.size);
+
+  useEffect(() => {
+    dimmerSV.set(isEink ? 0 : prefs.dimmer);
+    dimmerLiveRef.current = prefs.dimmer;
+  }, [dimmerSV, isEink, prefs.dimmer]);
+
+  const showBadge = useCallback((badge: GestureBadge) => {
+    setGestureBadge(badge);
+    if (badgeTimer.current) clearTimeout(badgeTimer.current);
+    badgeTimer.current = setTimeout(() => setGestureBadge(null), 750);
+  }, []);
+
+  useEffect(() => () => {
+    if (badgeTimer.current) clearTimeout(badgeTimer.current);
+  }, []);
+
+  const dimmerStyle = useAnimatedStyle(() => ({
+    opacity: dimmerSV.get(),
+  }));
 
   const tracker = useReadingTracker(id, sheet === 'none' && !error && (book?.format === 'pdf' ? pdfReady : !!content));
   const { poke, addPages } = tracker;
@@ -122,7 +159,10 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (sheet !== 'none') { dismissSheet(); return true; }
+      if (sheet !== 'none') {
+        dismissSheet();
+        return true;
+      }
       leave();
       return true;
     });
@@ -167,6 +207,11 @@ export default function ReaderScreen() {
     }
     return out;
   }, [content]);
+
+  const chapterStops = useMemo(() => {
+    if (!content || content.totalChars <= 0) return [];
+    return offsets.map((o) => o / content.totalChars);
+  }, [content, offsets]);
 
   const chapterItems = useCallback(
     (c: number): Item[] => {
@@ -215,6 +260,7 @@ export default function ReaderScreen() {
   const record = useCallback(
     (progress: number, location?: { chapter: number; block: number }, pdfPage?: number) => {
       setPos(progress);
+      if (location) setBlockPos(location.block);
       if (progress > maxRef.current) {
         const total = content?.totalChars ?? (pdfTotal ? pdfTotal * CHARS_PER_PAGE : 0);
         const pages = ((progress - maxRef.current) * total) / CHARS_PER_PAGE;
@@ -260,26 +306,69 @@ export default function ReaderScreen() {
     viewHandler.current = handleViewable;
   });
 
-  const goChapter = useCallback(
-    (next: number, completeCurrent = false, atEnd = false) => {
-      if (!content) return;
-      const n = Math.max(0, Math.min(content.chapters.length - 1, next));
-      poke();
-      if (completeCurrent) {
-        const endProgress = (offsets[chapter] + content.chapters[chapter].chars) / content.totalChars;
-        if (endProgress >= maxRef.current - 0.0005 && book?.location?.chapter !== n) useGame.getState().chapterDone();
-        record(Math.min(1, endProgress), { chapter: n, block: 0 });
-      } else {
-        record(offsets[n] / content.totalChars, { chapter: n, block: 0 });
-      }
-      setInitialBlock(0);
-      setEnterAtEnd(atEnd);
-      setChapter(n);
-      setSheet('none');
-      if (!paged) requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: chapterStart[n] ?? 0, animated: false }));
+  const makeJumpLabel = useCallback(
+    (chIdx: number, p: number) => {
+      if (book?.format === 'pdf') return `${tx('pág', 'p.')} ${book.pdfPage ?? 1}`;
+      return `${tx('cap.', 'ch.')} ${chIdx + 1} (${Math.floor(p * 100)}%)`;
     },
-    [book?.location?.chapter, chapter, chapterStart, content, offsets, paged, poke, record]
+    [book]
   );
+
+  const goLocation = useCallback(
+    (
+      nextChapter: number,
+      nextBlock: number,
+      opts?: { completeCurrent?: boolean; atEnd?: boolean; saveReturn?: boolean; progressOverride?: number; closeSheet?: boolean }
+    ) => {
+      if (!content) return;
+      const n = Math.max(0, Math.min(content.chapters.length - 1, nextChapter));
+      const maxBlock = Math.max(0, content.chapters[n].blocks.length - 1);
+      const b = Math.max(0, Math.min(maxBlock, nextBlock));
+      poke();
+      if (opts?.saveReturn) {
+        setJumpBack({ chapter, block: blockPos, progress: pos, label: makeJumpLabel(chapter, pos) });
+      }
+      if (opts?.completeCurrent) {
+        const endProgress = (offsets[chapter] + content.chapters[chapter].chars) / Math.max(1, content.totalChars);
+        if (endProgress >= maxRef.current - 0.0005 && book?.location?.chapter !== n) useGame.getState().chapterDone();
+        record(Math.min(1, endProgress), { chapter: n, block: b });
+      } else {
+        const targetChar = (offsets[n] ?? 0) + (prefixes[n]?.[b] ?? 0);
+        const targetProgress = opts?.progressOverride ?? Math.min(1, targetChar / Math.max(1, content.totalChars));
+        record(targetProgress, { chapter: n, block: b });
+      }
+      setInitialBlock(b);
+      setBlockPos(b);
+      setEnterAtEnd(!!opts?.atEnd);
+      setChapter(n);
+      setJumpNonce((k) => k + 1);
+      if (opts?.closeSheet !== false) setSheet('none');
+      if (!paged) {
+        const idx = (chapterStart[n] ?? 0) + (b > 0 ? b + 1 : 0);
+        requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: idx, animated: false }));
+      }
+    },
+    [blockPos, book?.location?.chapter, chapter, chapterStart, content, makeJumpLabel, offsets, paged, poke, pos, prefixes, record]
+  );
+
+  const goChapter = useCallback(
+    (next: number, completeCurrent = false, atEnd = false, saveReturn = false) => {
+      goLocation(next, 0, { completeCurrent, atEnd, saveReturn });
+    },
+    [goLocation]
+  );
+
+  const restoreJumpBack = useCallback(() => {
+    if (!jumpBack) return;
+    const target = jumpBack;
+    setJumpBack(null);
+    if (book?.format === 'pdf' && target.pdfPage) {
+      record(target.progress, undefined, target.pdfPage);
+      updateBook(id, { pdfPage: target.pdfPage, progress: target.progress });
+      return;
+    }
+    goLocation(target.chapter, target.block, { saveReturn: false, progressOverride: target.progress });
+  }, [book?.format, goLocation, id, jumpBack, record, updateBook]);
 
   const finish = useCallback(() => {
     savePosition();
@@ -355,20 +444,67 @@ export default function ReaderScreen() {
     return captureVolumeKeys((dir) => volumeHandler.current(dir));
   }, [volumeOn]);
 
+  const onDimmerStart = useCallback(() => {
+    dimmerStartRef.current = dimmerLiveRef.current;
+  }, []);
+
+  const onDimmerChange = useCallback(
+    (deltaRatio: number) => {
+      const next = clampDimmer(dimmerStartRef.current - deltaRatio * DIMMER_MAX);
+      dimmerLiveRef.current = next;
+      dimmerSV.set(next);
+      const brightness = Math.round((1 - next / DIMMER_MAX) * 68 + 32);
+      showBadge({ kind: 'dimmer', text: `${tx('Brillo', 'Brightness')} ${brightness}%` });
+    },
+    [dimmerSV, showBadge]
+  );
+
+  const onDimmerEnd = useCallback(() => {
+    setReader({ dimmer: dimmerLiveRef.current });
+  }, [setReader]);
+
+  const isPdf = book?.format === 'pdf';
+  const pinchActive = !isPdf && !volumeKeys && prefs.pinchZoom && sheet === 'none';
+
+  const pinchRefs = useRef({ size: prefs.size, setReader, showBadge });
+  useLayoutEffect(() => {
+    pinchRefs.current = { size: prefs.size, setReader, showBadge };
+  });
+
+  const pinchGesture = useMemo(() => {
+    if (!pinchActive || typeof Gesture.Pinch !== 'function') return undefined;
+    /* eslint-disable react-hooks/refs -- gesture callbacks run outside render */
+    return Gesture.Pinch()
+      .runOnJS(true)
+      .onStart(() => {
+        pinchStartRef.current = pinchRefs.current.size;
+        pinchLastRef.current = pinchRefs.current.size;
+      })
+      .onUpdate((e) => {
+        const next = clampFontSize(pinchStartRef.current * e.scale, FONT_SIZE_MIN, FONT_SIZE_MAX);
+        if (next !== pinchLastRef.current) {
+          pinchLastRef.current = next;
+          pinchRefs.current.setReader({ size: next });
+          haptic('select');
+          pinchRefs.current.showBadge({ kind: 'size', text: `${next} pt` });
+        }
+      });
+    /* eslint-enable react-hooks/refs */
+  }, [pinchActive]);
+
   const tapHandler = useRef<(x: number) => void>(() => {});
   useLayoutEffect(() => {
     tapHandler.current = onTap;
   });
-  const tap = useMemo(
-    () =>
-      Gesture.Tap()
-        .maxDuration(260)
-        .maxDistance(10)
-        .runOnJS(true)
-        // eslint-disable-next-line react-hooks/refs -- gesture callback, runs outside render
-        .onEnd((e) => tapHandler.current(e.x)),
-    []
-  );
+  const scrollGesture = useMemo(() => {
+    const tap = Gesture.Tap()
+      .maxDuration(260)
+      .maxDistance(10)
+      .runOnJS(true)
+      // eslint-disable-next-line react-hooks/refs -- gesture callback, runs outside render
+      .onEnd((e) => tapHandler.current(e.x));
+    return pinchGesture && typeof Gesture.Simultaneous === 'function' ? Gesture.Simultaneous(tap, pinchGesture) : tap;
+  }, [pinchGesture]);
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollY.current = e.nativeEvent.contentOffset.y;
@@ -380,8 +516,95 @@ export default function ReaderScreen() {
   }, []);
 
   const st: BlockStyle = useMemo(
-    () => ({ font: readingFonts[prefs.font], size: prefs.size, lineHeight: prefs.lineHeight, margin: prefs.margin, justify: prefs.justify, theme }),
+    () => ({ font: readingFonts[prefs.font], size: prefs.size, lineHeight: prefs.lineHeight, margin: prefs.margin, justify: prefs.justify, indent: prefs.indent, theme }),
     [prefs, theme]
+  );
+
+  const currentBookmark = useMemo(
+    () => findMatchingBookmark(book?.bookmarks, { chapter, block: blockPos, pdfPage: book?.pdfPage ?? 1 }, !!isPdf),
+    [blockPos, book?.bookmarks, book?.pdfPage, chapter, isPdf]
+  );
+
+  const toggleBookmark = useCallback(() => {
+    if (!book) return;
+    haptic('select');
+    const existing = book.bookmarks ?? [];
+    if (currentBookmark) {
+      updateBook(book.id, { bookmarks: existing.filter((b) => b.id !== currentBookmark.id) });
+      return;
+    }
+    const createdAt = Date.now();
+    const bm: Bookmark = {
+      id: `bm-${createdAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      chapter: isPdf ? 0 : chapter,
+      block: isPdf ? 0 : blockPos,
+      ...(isPdf ? { pdfPage: book.pdfPage ?? 1 } : {}),
+      progress: pos,
+      excerpt: isPdf ? `${tx('Página', 'Page')} ${book.pdfPage ?? 1}` : bookmarkExcerpt(content, chapter, blockPos, book.title),
+      createdAt,
+    };
+    updateBook(book.id, { bookmarks: [...existing, bm] });
+  }, [blockPos, book, chapter, content, currentBookmark, isPdf, pos, updateBook]);
+
+  const deleteBookmark = useCallback(
+    (bmId: string) => {
+      if (!book) return;
+      updateBook(book.id, { bookmarks: (book.bookmarks ?? []).filter((b) => b.id !== bmId) });
+    },
+    [book, updateBook]
+  );
+
+  const pickBookmark = useCallback(
+    (bm: Bookmark) => {
+      if (!book) return;
+      if (isPdf && bm.pdfPage) {
+        setJumpBack({ chapter: 0, block: 0, pdfPage: book.pdfPage ?? 1, progress: pos, label: makeJumpLabel(0, pos) });
+        record(bm.progress, undefined, bm.pdfPage);
+        updateBook(book.id, { pdfPage: bm.pdfPage, progress: bm.progress });
+        setSheet('none');
+        return;
+      }
+      goLocation(bm.chapter, bm.block, { saveReturn: true, progressOverride: bm.progress });
+    },
+    [book, goLocation, isPdf, makeJumpLabel, pos, record, updateBook]
+  );
+
+  const describeScrub = useCallback(
+    (ratio: number) => {
+      const pct = Math.floor(ratio * 100);
+      if (isPdf) {
+        const total = pdfTotal || book?.pdfPages || 1;
+        const page = Math.max(1, Math.min(total, Math.round(ratio * (total - 1)) + 1));
+        return { title: `${tx('Página', 'Page')} ${page}`, detail: `${pct}%   ${page}/${total}` };
+      }
+      if (!content) return { title: `${pct}%`, detail: '' };
+      const loc = locationForProgress(content, offsets, ratio);
+      const totalP = Math.max(1, Math.round(content.totalChars / CHARS_PER_PAGE));
+      const pNum = Math.min(totalP, Math.max(1, Math.floor(ratio * totalP) + 1));
+      return {
+        title: content.chapters[loc.chapter]?.title ?? `${tx('Capítulo', 'Chapter')} ${loc.chapter + 1}`,
+        detail: `${pct}%   ${tx('p.', 'p.')} ${pNum}/${totalP}`,
+      };
+    },
+    [book?.pdfPages, content, isPdf, offsets, pdfTotal]
+  );
+
+  const onScrubCommit = useCallback(
+    (ratio: number) => {
+      if (!book) return;
+      if (isPdf) {
+        const total = pdfTotal || book.pdfPages || 1;
+        const page = Math.max(1, Math.min(total, Math.round(ratio * (total - 1)) + 1));
+        setJumpBack({ chapter: 0, block: 0, pdfPage: book.pdfPage ?? 1, progress: pos, label: makeJumpLabel(0, pos) });
+        record(ratio, undefined, page);
+        updateBook(book.id, { pdfPage: page, progress: ratio });
+        return;
+      }
+      if (!content) return;
+      const loc = locationForProgress(content, offsets, ratio);
+      goLocation(loc.chapter, loc.block, { saveReturn: true, progressOverride: ratio, closeSheet: false });
+    },
+    [book, content, goLocation, isPdf, makeJumpLabel, offsets, pdfTotal, pos, record, updateBook]
   );
 
   if (!book) {
@@ -397,17 +620,17 @@ export default function ReaderScreen() {
     );
   }
 
-  const isPdf = book.format === 'pdf';
   const ch = content?.chapters[chapter];
   const chapterLeftChars = ch ? Math.max(0, offsets[chapter] + ch.chars - pos * (content?.totalChars ?? 0)) : 0;
   const minsLeft = Math.max(1, Math.round(chapterLeftChars / charsPerMin));
   const totalChars = isPdf ? (pdfTotal || book.pdfPages || 0) * CHARS_PER_PAGE : (content?.totalChars ?? book.totalChars ?? 0);
   const totalPages = isPdf ? pdfTotal || book.pdfPages || 0 : Math.max(1, Math.round(totalChars / CHARS_PER_PAGE));
+  const currentPage = isPdf ? (book.pdfPage ?? 1) : Math.min(totalPages, Math.floor(pos * totalPages) + 1);
   const footerInput = {
     progress: pos,
     chapterLeftMin: isPdf || !ch ? null : chapterLeftChars / charsPerMin,
     bookLeftMin: ((1 - pos) * totalChars) / charsPerMin,
-    page: isPdf ? (book.pdfPage ?? 1) : Math.min(totalPages, Math.floor(pos * totalPages) + 1),
+    page: currentPage,
     pages: totalPages,
     chapterTitle: isPdf ? undefined : ch?.title,
     sessionSec: tracker.sessionSec,
@@ -417,7 +640,7 @@ export default function ReaderScreen() {
     if (textOnly && item.type !== 'block') return null;
     if (item.type === 'head')
       return (
-        <View style={{ paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? insets.top + 64 : 72, paddingBottom: 18 }}>
+        <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? insets.top + 64 : 72, paddingBottom: 18 }}>
           <Txt v="eyebrow" color={theme.accent}>
             {tx('Capítulo', 'Chapter')} {item.ch + 1} {tx('de', 'of')} {content?.chapters.length}
           </Txt>
@@ -428,7 +651,7 @@ export default function ReaderScreen() {
       );
     if (item.type === 'block') return <BlockView block={item.block} st={st} first={item.i === 0} onLines={onLines} />;
     return (
-      <View style={{ paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : insets.bottom + 120 }}>
+      <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : insets.bottom + 120 }}>
         <View style={{ paddingTop: 28, alignItems: 'center' }}>
           <Txt style={{ fontFamily: 'Fraunces_900Black_Italic', fontSize: 44, color: theme.accent }}>{tx('Fin', 'The end')}</Txt>
           <View style={{ height: 20 }} />
@@ -440,6 +663,7 @@ export default function ReaderScreen() {
 
   const loading = !isPdf && !content && !error;
   const canFinish = !book.finishedAt && (pos >= FINISH_THRESHOLD || (isPdf && pdfTotal > 0 && (book.pdfPage ?? 1) >= pdfTotal));
+  const navOpen = sheet === 'toc' || sheet === 'bookmarks' || sheet === 'search';
 
   return (
     <View testID={textOnly && !chrome && sheet === 'none' ? 'reader-text-only' : 'reader-screen'} style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -448,7 +672,7 @@ export default function ReaderScreen() {
       {error ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
           <Txt v="title" color={theme.text} center>
-            {tx('No se pudo abrir el libro', 'Couldn\'t open the book')}
+            {tx('No se pudo abrir el libro', "Couldn't open the book")}
           </Txt>
           <Txt v="body" color={theme.muted} center style={{ marginTop: 10 }}>
             {error}
@@ -461,7 +685,7 @@ export default function ReaderScreen() {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
           <ActivityIndicator color={theme.accent} />
           <Txt v="mono" color={theme.muted}>
-            {tx('Preparando páginas', 'Preparing pages')}{loadPct ? ` · ${Math.round(loadPct * 100)}%` : '…'}
+            {tx('Preparando páginas', 'Preparing pages')}{loadPct ? `  ${Math.round(loadPct * 100)}%` : '…'}
           </Txt>
         </View>
       ) : isPdf ? (
@@ -482,7 +706,7 @@ export default function ReaderScreen() {
         />
       ) : paged ? (
         <PagedView
-          key={`${chapter}`}
+          key={`${chapter}-${jumpNonce}`}
           items={items}
           renderItem={(item, _i, onLines) => renderItem({ item }, onLines)}
           initialIndex={initialBlock > 0 ? initialBlock + 1 : 0}
@@ -491,19 +715,26 @@ export default function ReaderScreen() {
           topPad={insets.top + 8}
           bottomPad={footerHeight(prefs.footer) ? Math.max(insets.bottom, 8) + footerHeight(prefs.footer) + 8 : Math.max(insets.bottom, 12) + 8}
           chrome={chrome}
-          layoutKey={`${prefs.font}-${prefs.size}-${prefs.lineHeight}-${prefs.margin}-${prefs.justify}-${footerHeight(prefs.footer)}-${textOnly}`}
+          layoutKey={`${prefs.font}-${prefs.size}-${prefs.lineHeight}-${prefs.margin}-${prefs.justify}-${prefs.indent}-${footerHeight(prefs.footer)}-${textOnly}`}
           onPage={onPagedPage}
           onEdge={onPagedEdge}
           onToggle={toggle}
           onTurn={poke}
-          animate={!eink}
+          animate={!isEink}
           swipeEnabled={!volumeKeys}
+          tapZones={prefs.tapZones}
+          turnStyle={isEink ? 'none' : prefs.turnStyle}
+          edgeDimmerEnabled={prefs.edgeDimmer && !isEink && !volumeKeys}
+          onDimmerStart={onDimmerStart}
+          onDimmerChange={onDimmerChange}
+          onDimmerEnd={onDimmerEnd}
+          pinchGesture={pinchGesture}
           turnRef={pagedTurn}
           canPrev={chapter > 0}
           canNext={!!content && chapter < content.chapters.length - 1}
         />
       ) : (
-        <GestureDetector gesture={tap}>
+        <GestureDetector gesture={scrollGesture}>
           <View testID="reader-scroll" style={{ flex: 1 }} onLayout={onLayout}>
             <FlashList
               ref={listRef}
@@ -531,18 +762,51 @@ export default function ReaderScreen() {
 
       {!textOnly && !chrome && !error && !loading && <ReaderFooter prefs={prefs.footer} input={footerInput} theme={theme} margin={prefs.margin} bottomInset={insets.bottom} />}
 
+      {gestureBadge && sheet === 'none' && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: insets.top + (chrome ? 72 : 20),
+            alignSelf: 'center',
+            paddingHorizontal: 14,
+            paddingVertical: 7,
+            borderRadius: 999,
+            backgroundColor: theme.surface ?? theme.bg,
+            borderWidth: 1,
+            borderColor: theme.line,
+            zIndex: 40,
+          }}
+        >
+          <Txt v="mono" color={theme.text} style={{ fontSize: 12 }}>
+            {gestureBadge.text}
+          </Txt>
+        </View>
+      )}
+
       {chrome && (
         <>
           <Animated.View
             entering={FadeIn.duration(160)}
             exiting={FadeOut.duration(160)}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 6, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: theme.surface ?? theme.bg, borderBottomWidth: 1, borderBottomColor: theme.line ?? 'rgba(128,128,128,0.2)' }}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              paddingTop: insets.top + 6,
+              paddingHorizontal: 8,
+              paddingBottom: 8,
+              backgroundColor: theme.surface ?? theme.bg,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.line,
+            }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <Tap testID="reader-close" onPress={leave} accessibilityLabel={tx('Cerrar lectura', 'Close reading')} accessibilityRole="button" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <ArrowLeft size={22} color={theme.text} />
               </Tap>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, paddingHorizontal: 4 }}>
                 <Txt v="label" color={theme.text} numberOfLines={1}>
                   {book.title}
                 </Txt>
@@ -550,57 +814,175 @@ export default function ReaderScreen() {
                   {isPdf ? `${tx('Página', 'Page')} ${book.pdfPage ?? 1} ${tx('de', 'of')} ${pdfTotal || '–'}` : ch?.title}
                 </Txt>
               </View>
-              {!isPdf && (
-                <Tap onPress={() => setSheet('toc')} accessibilityLabel={tx('Índice', 'Table of contents')} accessibilityRole="button" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                  <ListTree size={21} color={theme.text} />
-                </Tap>
-              )}
+              <Tap
+                testID="reader-bookmark"
+                onPress={toggleBookmark}
+                accessibilityLabel={currentBookmark ? tx('Quitar marcador', 'Remove bookmark') : tx('Guardar marcador', 'Add bookmark')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !!currentBookmark }}
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <BookmarkIcon size={20} color={currentBookmark ? theme.accent : theme.text} fill={currentBookmark ? theme.accent : 'transparent'} />
+              </Tap>
+              <Tap
+                testID="reader-toc"
+                onPress={() => setSheet(isPdf ? 'bookmarks' : 'toc')}
+                accessibilityLabel={isPdf ? tx('Marcadores', 'Bookmarks') : tx('Navegar por el libro', 'Navigate book')}
+                accessibilityRole="button"
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <ListTree size={20} color={theme.text} />
+              </Tap>
               <Tap testID="reader-settings" onPress={() => setSheet('settings')} accessibilityLabel={tx('Ajustes de lectura', 'Reading settings')} accessibilityRole="button" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Type size={21} color={theme.text} />
+                <Type size={20} color={theme.text} />
               </Tap>
             </View>
           </Animated.View>
+
           <Animated.View
             entering={FadeIn.duration(160)}
             exiting={FadeOut.duration(160)}
-            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingBottom: Math.max(insets.bottom, 12) + 6, paddingTop: 16, paddingHorizontal: 22, backgroundColor: theme.surface ?? theme.bg, borderTopWidth: 1, borderTopColor: theme.line ?? 'rgba(128,128,128,0.2)', gap: 12 }}
+            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 20 }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Txt v="number" color={theme.text}>
-                {Math.floor(pos * 100)}
-                <Txt v="mono" color={theme.muted}>
-                  %
-                </Txt>
-              </Txt>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Txt v="mono" color={theme.accent}>
-                  {formatClock(tracker.sessionSec)}
-                </Txt>
-                {targetMin !== null && <Txt v="caption" color={theme.text}>{tx('Sesión de', 'Session of')} {targetMin} min</Txt>}
-                {tracker.idle && (
-                  <Txt v="caption" color={theme.muted}>
-                    {tx('en pausa', 'paused')}
+            {jumpBack && (
+              <View style={{ alignSelf: 'center', marginBottom: 10, flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: theme.surface ?? theme.bg, borderWidth: 1, borderColor: theme.line, paddingLeft: 14, paddingRight: 4, minHeight: 40 }}>
+                <Tap
+                  testID="reader-jump-back"
+                  feedback="select"
+                  accessibilityRole="button"
+                  onPress={restoreJumpBack}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingRight: 8 }}
+                >
+                  <RotateCcw size={14} color={theme.accent} />
+                  <Txt v="label" color={theme.text} style={{ fontSize: 13 }}>
+                    {tx('Volver a', 'Back to')} {jumpBack.label}
                   </Txt>
-                )}
+                </Tap>
+                <Tap
+                  accessibilityRole="button"
+                  accessibilityLabel={tx('Descartar retorno', 'Dismiss jump back')}
+                  onPress={() => setJumpBack(null)}
+                  style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <X size={14} color={theme.muted} />
+                </Tap>
               </View>
-            </View>
-            <Bar value={pos} color={theme.accent} track={theme.line} height={4} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <GoalChip theme={theme} />
-              {!isPdf && content && (
-                <Txt v="mono" color={theme.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {tx('cap.', 'ch.')} {chapter + 1}/{content.chapters.length}  {formatMinutes(minsLeft)}
-                </Txt>
+            )}
+            <View
+              style={{
+                paddingBottom: Math.max(insets.bottom, 12) + 4,
+                paddingTop: 10,
+                paddingHorizontal: 14,
+                backgroundColor: theme.surface ?? theme.bg,
+                borderTopWidth: 1,
+                borderTopColor: theme.line,
+                gap: 8,
+              }}
+            >
+              <ReaderScrubber
+                progress={pos}
+                theme={theme}
+                chapterStops={isPdf ? undefined : chapterStops}
+                canPrevChapter={isPdf ? (book.pdfPage ?? 1) > 1 : chapter > 0}
+                canNextChapter={isPdf ? pdfTotal > 0 && (book.pdfPage ?? 1) < pdfTotal : !!content && chapter < content.chapters.length - 1}
+                onPrevChapter={() => {
+                  if (isPdf) {
+                    const prevP = Math.max(1, (book.pdfPage ?? 1) - 1);
+                    record(pdfTotal <= 1 ? 1 : (prevP - 1) / (pdfTotal - 1), undefined, prevP);
+                    updateBook(id, { pdfPage: prevP });
+                  } else goChapter(chapter - 1, false, false, true);
+                }}
+                onNextChapter={() => {
+                  if (isPdf) {
+                    const nextP = Math.min(pdfTotal || 1, (book.pdfPage ?? 1) + 1);
+                    record(pdfTotal <= 1 ? 1 : (nextP - 1) / (pdfTotal - 1), undefined, nextP);
+                    updateBook(id, { pdfPage: nextP });
+                  } else goChapter(chapter + 1, false, false, true);
+                }}
+                describeProgress={describeScrub}
+                onCommit={onScrubCommit}
+              />
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+                  <Txt v="mono" color={theme.text} style={{ fontSize: 12.5 }}>
+                    {Math.floor(pos * 100)}%
+                  </Txt>
+                  {totalPages > 0 && (
+                    <Txt v="mono" color={theme.muted} numberOfLines={1} style={{ fontSize: 11 }}>
+                      {tx('p.', 'p.')} {currentPage}/{totalPages}
+                    </Txt>
+                  )}
+                  {!isPdf && content && (
+                    <Txt v="mono" color={theme.muted} numberOfLines={1} style={{ fontSize: 11 }}>
+                      {formatMinutes(minsLeft)}
+                    </Txt>
+                  )}
+                </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <GoalChip theme={theme} />
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Txt v="mono" color={theme.accent} style={{ fontSize: 11.5 }}>
+                      {formatClock(tracker.sessionSec)}
+                    </Txt>
+                    {targetMin !== null && (
+                      <Txt v="caption" color={theme.muted} style={{ fontSize: 10 }}>
+                        {targetMin} min
+                      </Txt>
+                    )}
+                    {tracker.idle && (
+                      <Txt v="caption" color={theme.muted} style={{ fontSize: 10 }}>
+                        {tx('en pausa', 'paused')}
+                      </Txt>
+                    )}
+                  </View>
+                </View>
+              </View>
+
+              {canFinish && (
+                <View style={{ paddingHorizontal: 8, paddingTop: 4 }}>
+                  <Cta compact label={tx('Terminar libro', 'Finish book')} onPress={finish} />
+                </View>
               )}
             </View>
-            {canFinish && <Cta compact label={tx('Terminar libro', 'Finish book')} onPress={finish} />}
           </Animated.View>
         </>
       )}
 
-      <LiveToast theme={theme} top={insets.top + (chrome ? 70 : 12)} enabled={!textOnly && sheet === 'none' && !error && !loading} targetEnabled={tracker.isForeground && sheet === 'none' && !error && !loading} targetMin={targetMin} sessionSec={tracker.elapsedSec} />
-      <ReaderSettingsSheet open={sheet === 'settings'} onClose={dismissSheet} fixedLayout={isPdf} />
-      {content && <TocSheet open={sheet === 'toc'} onClose={dismissSheet} chapters={content.chapters} current={chapter} theme={theme} onPick={(i) => goChapter(i)} />}
+      {!isEink && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', zIndex: 35 }, dimmerStyle]}
+        />
+      )}
+
+      <LiveToast
+        theme={theme}
+        top={insets.top + (chrome ? 70 : 12)}
+        enabled={!textOnly && sheet === 'none' && !error && !loading}
+        targetEnabled={tracker.isForeground && sheet === 'none' && !error && !loading}
+        targetMin={targetMin}
+        sessionSec={tracker.elapsedSec}
+      />
+      <ReaderSettingsSheet open={sheet === 'settings'} onClose={dismissSheet} fixedLayout={!!isPdf} />
+      <TocSheet
+        open={navOpen}
+        onClose={dismissSheet}
+        chapters={content?.chapters ?? []}
+        current={chapter}
+        theme={theme}
+        initialTab={navOpen ? sheet : 'toc'}
+        content={content}
+        bookmarks={book.bookmarks}
+        isPdf={!!isPdf}
+        charsPerMin={charsPerMin}
+        onPick={(i) => goChapter(i, false, false, true)}
+        onToggleBookmark={toggleBookmark}
+        onPickBookmark={pickBookmark}
+        onDeleteBookmark={deleteBookmark}
+        onPickSearch={(chIdx, blIdx) => goLocation(chIdx, blIdx, { saveReturn: true })}
+      />
     </View>
   );
 }

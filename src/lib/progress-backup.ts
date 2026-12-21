@@ -1,7 +1,7 @@
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 
 import type { DayLog } from '@/game/types';
-import type { Book } from './types';
+import type { Book, Bookmark } from './types';
 import type { useGame } from '@/store/game';
 import { isWeekGoals, type WeekGoals } from './daily-goals';
 
@@ -11,7 +11,7 @@ const BOOK_NUMBERS = ['firstOpenedAt', 'lastOpenedAt', 'finishedAt', 'pdfPage', 
 const DAY_NUMBERS = ['sec', 'pages', 'xp', 'sessions', 'longest', 'newBooks', 'chapters'] as const;
 const FLAGS = ['nightOwl', 'earlyBird', 'weekend', 'speedReader'] as const;
 
-export type BackupBook = Pick<Book, 'id' | 'fileName' | 'size' | 'format' | 'title' | 'author' | 'addedAt' | 'progress' | 'maxProgress' | 'readSeconds' | 'location' | typeof BOOK_NUMBERS[number]>;
+export type BackupBook = Pick<Book, 'id' | 'fileName' | 'size' | 'format' | 'title' | 'author' | 'addedAt' | 'progress' | 'maxProgress' | 'readSeconds' | 'location' | 'bookmarks' | typeof BOOK_NUMBERS[number]>;
 type Game = ReturnType<typeof useGame.getState>;
 export type BackupGame = Pick<Game, typeof GAME_NUMBERS[number] | 'days' | 'unlocked' | 'finished' | 'flags' | 'lastReconciled'>;
 export type ProgressBackup = {
@@ -76,6 +76,21 @@ function parseBook(value: unknown): BackupBook {
   if (b.location !== undefined) {
     const loc = record(b.location);
     out.location = { chapter: number(loc.chapter, undefined, true), block: number(loc.block, undefined, true) };
+  }
+  if (b.bookmarks !== undefined) {
+    out.bookmarks = list(b.bookmarks, 500).map((raw): Bookmark => {
+      const bm = record(raw);
+      const item: Bookmark = {
+        id: id(bm.id),
+        chapter: number(bm.chapter, undefined, true),
+        block: number(bm.block, undefined, true),
+        progress: number(bm.progress, 1),
+        excerpt: text(bm.excerpt, 300),
+        createdAt: number(bm.createdAt),
+      };
+      if (bm.pdfPage !== undefined) item.pdfPage = Math.max(1, number(bm.pdfPage, undefined, true));
+      return item;
+    });
   }
   return out;
 }
@@ -160,7 +175,7 @@ export function restoreBooks(local: Record<string, Book>, saved: BackupBook[]) {
     const key = `${b.fileName}:${b.size}`;
     localByFile.set(key, [...(localByFile.get(key) ?? []), b]);
     books[b.id] = { ...b, firstOpenedAt: undefined, lastOpenedAt: undefined, finishedAt: undefined,
-      progress: 0, maxProgress: 0, readSeconds: 0, readPages: 0, location: undefined, pdfPage: undefined };
+      progress: 0, maxProgress: 0, readSeconds: 0, readPages: 0, location: undefined, bookmarks: undefined, pdfPage: undefined };
   }
   const claimed = new Set<string>();
   for (const b of saved) {

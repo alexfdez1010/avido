@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { LinearGradient } from 'expo-linear-gradient';
+
+import { haptic } from '@/components/kit';
+import { classifyTapZone, type TapZonePreference } from '@/lib/reader-helpers';
+import type { PageTurnStyle } from '@/store/settings';
 
 import type { OnLines, TextLine } from './block-view';
 
@@ -35,6 +39,13 @@ type Props<T extends PagedItem> = {
   onTurn?: () => void;
   animate: boolean;
   swipeEnabled: boolean;
+  tapZones?: TapZonePreference;
+  turnStyle?: PageTurnStyle;
+  edgeDimmerEnabled?: boolean;
+  onDimmerStart?: () => void;
+  onDimmerChange?: (deltaRatio: number) => void;
+  onDimmerEnd?: () => void;
+  pinchGesture?: ReturnType<typeof Gesture.Pinch>;
   turnRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
   canPrev: boolean;
   canNext: boolean;
@@ -75,7 +86,36 @@ function paginate(boxes: Box[], height: number): Page[] {
   return pages;
 }
 
-export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex, startAtEnd, bg, topPad, bottomPad, chrome, layoutKey, onPage, onEdge, onToggle, onTurn, animate, swipeEnabled, canPrev, canNext, turnRef }: Props<T>) {
+export function PagedView<T extends PagedItem>({
+  items,
+  renderItem,
+  initialIndex,
+  startAtEnd,
+  bg,
+  topPad,
+  bottomPad,
+  chrome,
+  layoutKey,
+  onPage,
+  onEdge,
+  onToggle,
+  onTurn,
+  animate,
+  swipeEnabled,
+  tapZones = 'standard',
+  turnStyle = 'slide',
+  edgeDimmerEnabled = false,
+  onDimmerStart,
+  onDimmerChange,
+  onDimmerEnd,
+  pinchGesture,
+  canPrev,
+  canNext,
+  turnRef,
+}: Props<T>) {
+  const effectiveStyle: PageTurnStyle = !animate ? 'none' : turnStyle;
+  const usesPeek = effectiveStyle !== 'none';
+
   const segments = useMemo(() => segmentsOf(items), [items]);
   const initialSeg = useMemo(() => {
     if (startAtEnd) return segments.length - 1;
@@ -100,12 +140,36 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
   const pagesRef = useRef<Page[] | null>(null);
   const pageRef = useRef(0);
   const resetPending = useRef(false);
+  const queuedDir = useRef<1 | -1 | null>(null);
 
   const progress = useSharedValue(0);
   const dirSV = useSharedValue(0);
+  const bounceSV = useSharedValue(0);
+  const styleSV = useSharedValue(effectiveStyle === 'fade' ? 1 : effectiveStyle === 'none' ? 2 : 0);
   const owned = useSharedValue(false);
   const pending = useSharedValue(false);
   const widthSV = useSharedValue(1);
+  const heightSV = useSharedValue(1);
+  const edgeActive = useSharedValue(false);
+  const canPrevSV = useSharedValue(canPrev || seg > 0);
+  const canNextSV = useSharedValue(canNext || seg < segments.length - 1);
+  const pageSV = useSharedValue(0);
+  const pageCountSV = useSharedValue(0);
+  const edgeHapticFired = useSharedValue(false);
+
+  useLayoutEffect(() => {
+    styleSV.set(effectiveStyle === 'fade' ? 1 : effectiveStyle === 'none' ? 2 : 0);
+  }, [effectiveStyle, styleSV]);
+
+  useLayoutEffect(() => {
+    canPrevSV.set(canPrev || seg > 0);
+    canNextSV.set(canNext || seg < segments.length - 1);
+  }, [canNext, canNextSV, canPrev, canPrevSV, seg, segments.length]);
+
+  useLayoutEffect(() => {
+    pageSV.set(page);
+    pageCountSV.set(pages?.length ?? 0);
+  }, [page, pageCountSV, pageSV, pages?.length]);
 
   const compute = useCallback(() => {
     const m = measures.current;
@@ -171,12 +235,21 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
     return false;
   }, []);
 
+  const animatedTurnRef = useRef<(dir: 1 | -1) => void>(() => {});
+
   const reset = useCallback(() => {
     resetPending.current = false;
     progress.set(0);
     dirSV.set(0);
     setPeekAbove(false);
-    requestAnimationFrame(() => showPeek(pageRef.current + 1));
+    requestAnimationFrame(() => {
+      showPeek(pageRef.current + 1);
+      const q = queuedDir.current;
+      if (q) {
+        queuedDir.current = null;
+        animatedTurnRef.current(q);
+      }
+    });
   }, [dirSV, progress, showPeek]);
 
   useLayoutEffect(() => {
@@ -238,7 +311,7 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
     (dir: 1 | -1) => {
       resetPending.current = true;
       turn(dir);
-      setTimeout(() => resetPending.current && reset(), 900);
+      setTimeout(() => resetPending.current && reset(), 700);
     },
     [reset, turn]
   );
@@ -249,37 +322,94 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
     showPeek(pageRef.current + 1);
   }, [dirSV, showPeek]);
 
+  const edgeFeedback = useCallback(() => {
+    haptic('light');
+  }, []);
+
   const animatedTurn = useCallback(
     (dir: 1 | -1) => {
-      if (dirSV.get() !== 0) return;
+      if (effectiveStyle === 'none') {
+        turn(dir);
+        return;
+      }
+      const activeDir = dirSV.get() as 1 | -1 | 0;
+      if (activeDir !== 0) {
+        // Interrupt the current animation cleanly and commit immediately instead of dropping rapid taps.
+        cancelAnimation(progress);
+        queuedDir.current = dir;
+        if (!resetPending.current) finish(activeDir);
+        return;
+      }
       dirSV.set(dir);
       progress.set(0);
       if (!prepare(dir)) return;
-      progress.set(withTiming(1, { duration: 300, easing: ease }, (done) => {
-        if (done) scheduleOnRN(finish, dir);
-      }));
+      const duration = effectiveStyle === 'fade' ? 140 : 200;
+      progress.set(
+        withTiming(1, { duration, easing: ease }, (done) => {
+          if (done) scheduleOnRN(finish, dir);
+        })
+      );
     },
-    [dirSV, finish, prepare, progress]
+    [dirSV, effectiveStyle, finish, prepare, progress, turn]
   );
 
-  const handlers = useRef({ turn, animatedTurn, prepare, finish, cancel, onToggle, chrome, width });
   useLayoutEffect(() => {
-    handlers.current = { turn, animatedTurn, prepare, finish, cancel, onToggle, chrome, width };
+    animatedTurnRef.current = animatedTurn;
+  }, [animatedTurn]);
+
+  const handlers = useRef({
+    turn,
+    animatedTurn,
+    prepare,
+    finish,
+    cancel,
+    onToggle,
+    chrome,
+    width,
+    height,
+    tapZones,
+    edgeFeedback,
+    onDimmerStart,
+    onDimmerChange,
+    onDimmerEnd,
+  });
+  useLayoutEffect(() => {
+    handlers.current = {
+      turn,
+      animatedTurn,
+      prepare,
+      finish,
+      cancel,
+      onToggle,
+      chrome,
+      width,
+      height,
+      tapZones,
+      edgeFeedback,
+      onDimmerStart,
+      onDimmerChange,
+      onDimmerEnd,
+    };
   });
   useLayoutEffect(() => {
     if (!turnRef) return;
-    turnRef.current = (dir) => (animate ? handlers.current.animatedTurn(dir) : handlers.current.turn(dir));
+    turnRef.current = (dir) => (usesPeek ? handlers.current.animatedTurn(dir) : handlers.current.turn(dir));
     return () => {
       turnRef.current = null;
     };
-  }, [animate, turnRef]);
+  }, [turnRef, usesPeek]);
 
   const gesture = useMemo(() => {
     /* eslint-disable react-hooks/refs -- gesture callbacks run outside render */
     const jsPrepare = (dir: 1 | -1) => handlers.current.prepare(dir);
     const jsFinish = (dir: 1 | -1) => handlers.current.finish(dir);
     const jsCancel = () => handlers.current.cancel();
-    const jsTurn = (dir: 1 | -1) => (animate ? handlers.current.animatedTurn(dir) : handlers.current.turn(dir));
+    const jsEdgeFeedback = () => handlers.current.edgeFeedback();
+    const jsDimmerStart = () => handlers.current.onDimmerStart?.();
+    const jsDimmerChange = (delta: number) => handlers.current.onDimmerChange?.(delta);
+    const jsDimmerEnd = () => handlers.current.onDimmerEnd?.();
+    const jsTurn = (dir: 1 | -1) => (usesPeek ? handlers.current.animatedTurn(dir) : handlers.current.turn(dir));
+
     const tap = Gesture.Tap()
       .maxDuration(260)
       .maxDistance(10)
@@ -287,93 +417,169 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
       .onEnd((e) => {
         const h = handlers.current;
         if (h.chrome) return h.onToggle();
-        if (e.x < h.width / 3) jsTurn(-1);
-        else if (e.x > (h.width * 2) / 3) jsTurn(1);
+        const zone = classifyTapZone(e.x, e.y, h.width, h.height, h.tapZones);
+        if (zone === 'prev') jsTurn(-1);
+        else if (zone === 'next') jsTurn(1);
         else h.onToggle();
       });
-    if (!swipeEnabled) return tap;
-    /* eslint-enable react-hooks/refs */
-    const swipe = (side: 'left' | 'right') => {
-      const sideWidth = width / 3;
-      const hitSlop = side === 'left' ? { left: 0, width: sideWidth } : { right: 0, width: sideWidth };
-      if (!animate) {
-        return Gesture.Pan()
-          .hitSlop(hitSlop)
-          .activeOffsetX([-24, 24])
-          .failOffsetY([-24, 24])
+
+    if (!swipeEnabled) {
+      return pinchGesture ? Gesture.Simultaneous(tap, pinchGesture) : tap;
+    }
+
+    const swipe = !usesPeek
+      ? Gesture.Pan()
+          .activeOffsetX([-20, 20])
+          .failOffsetY([-28, 28])
           .runOnJS(true)
           .onEnd((e, success) => {
-            if (!success || Math.abs(e.translationX) < 40) return;
+            if (!success || Math.abs(e.translationX) < 36) return;
             jsTurn(e.translationX < 0 ? 1 : -1);
+          })
+      : Gesture.Pan()
+          .activeOffsetX([-14, 14])
+          .failOffsetY([-28, 28])
+          .onStart(() => {
+            owned.set(dirSV.get() === 0);
+            pending.set(true);
+            edgeHapticFired.set(false);
+          })
+          .onUpdate((e) => {
+            if (!owned.get()) return;
+            if (pending.get()) {
+              if (Math.abs(e.translationX) < 2) return;
+              pending.set(false);
+              const dir: 1 | -1 = e.translationX < 0 ? 1 : -1;
+              const pCount = pageCountSV.get();
+              const canMoveInside = pCount > 0 && (dir > 0 ? pageSV.get() < pCount - 1 : pageSV.get() > 0);
+              const canMove = canMoveInside || (dir > 0 ? canNextSV.get() : canPrevSV.get());
+              if (!canMove) {
+                dirSV.set(0);
+                if (!edgeHapticFired.get()) {
+                  edgeHapticFired.set(true);
+                  scheduleOnRN(jsEdgeFeedback);
+                }
+                const ratio = Math.min(1, Math.abs(e.translationX) / Math.max(1, widthSV.get()));
+                bounceSV.set((dir > 0 ? -1 : 1) * ratio * 0.1 * widthSV.get());
+                return;
+              }
+              dirSV.set(dir);
+              progress.set(0);
+              scheduleOnRN(jsPrepare, dir);
+              return;
+            }
+            const activeDir = dirSV.get();
+            if (activeDir === 0) {
+              const dir: 1 | -1 = e.translationX < 0 ? 1 : -1;
+              const ratio = Math.min(1, Math.abs(e.translationX) / Math.max(1, widthSV.get()));
+              bounceSV.set((dir > 0 ? -1 : 1) * ratio * 0.1 * widthSV.get());
+              return;
+            }
+            const p = (activeDir === 1 ? -e.translationX : e.translationX) / Math.max(1, widthSV.get());
+            progress.set(Math.min(1, Math.max(0, p)));
+          })
+          .onFinalize((e) => {
+            if (!owned.get()) return;
+            owned.set(false);
+            pending.set(false);
+            if (bounceSV.get() !== 0) {
+              bounceSV.set(withTiming(0, { duration: 180, easing: ease }));
+            }
+            const dir = dirSV.get() as 1 | -1 | 0;
+            if (dir === 0) return;
+            const v = dir === 1 ? -e.velocityX : e.velocityX;
+            const done = v > 360 || (progress.get() > 0.25 && v > -260);
+            const remaining = done ? 1 - progress.get() : progress.get();
+            const base = styleSV.get() === 1 ? 140 : 200;
+            progress.set(
+              withTiming(done ? 1 : 0, { duration: Math.max(90, Math.round(base * Math.max(0.4, remaining))), easing: ease }, (ok) => {
+                if (!ok) return;
+                if (done) scheduleOnRN(jsFinish, dir);
+                else scheduleOnRN(jsCancel);
+              })
+            );
           });
-      }
-      return Gesture.Pan()
-        .hitSlop(hitSlop)
-        .activeOffsetX([-12, 12])
-        .failOffsetY([-24, 24])
+
+    const racers: (ReturnType<typeof Gesture.Pan> | ReturnType<typeof Gesture.Tap>)[] = [];
+    if (edgeDimmerEnabled) {
+      const edgeDim = Gesture.Pan()
+        .hitSlop({ left: 0, width: 44 })
+        .activeOffsetY([-12, 12])
+        .failOffsetX([-20, 20])
         .onStart(() => {
-          owned.set(dirSV.get() === 0);
-          pending.set(true);
+          edgeActive.set(true);
+          scheduleOnRN(jsDimmerStart);
         })
         .onUpdate((e) => {
-          if (!owned.get()) return;
-          if (pending.get()) {
-            if (Math.abs(e.translationX) < 1) return;
-            pending.set(false);
-            const dir = e.translationX < 0 ? 1 : -1;
-            dirSV.set(dir);
-            progress.set(0);
-            scheduleOnRN(jsPrepare, dir);
-            return;
-          }
-          if (dirSV.get() === 0) return;
-          const p = (dirSV.get() === 1 ? -e.translationX : e.translationX) / widthSV.get();
-          progress.set(Math.min(1, Math.max(0, p)));
+          if (!edgeActive.get()) return;
+          const span = Math.max(240, heightSV.get() * 0.6);
+          scheduleOnRN(jsDimmerChange, -e.translationY / span);
         })
-        .onFinalize((e) => {
-          if (!owned.get()) return;
-          owned.set(false);
-          pending.set(false);
-          const dir = dirSV.get() as 1 | -1 | 0;
-          if (dir === 0) return;
-          const v = dir === 1 ? -e.velocityX : e.velocityX;
-          const done = v > 400 || (progress.get() > 0.3 && v > -300);
-          const remaining = done ? 1 - progress.get() : progress.get();
-          progress.set(withTiming(done ? 1 : 0, { duration: 120 + 220 * remaining, easing: ease }, (ok) => {
-            if (!ok) return;
-            if (done) scheduleOnRN(jsFinish, dir);
-            else scheduleOnRN(jsCancel);
-          }));
+        .onFinalize(() => {
+          if (!edgeActive.get()) return;
+          edgeActive.set(false);
+          scheduleOnRN(jsDimmerEnd);
         });
-    };
-    // eslint-disable-next-line react-hooks/refs -- creating gestures does not run their callbacks
-    return Gesture.Race(swipe('left'), swipe('right'), tap);
-  }, [animate, dirSV, owned, pending, progress, swipeEnabled, width, widthSV]);
+      racers.push(edgeDim);
+    }
+    racers.push(swipe, tap);
+    /* eslint-enable react-hooks/refs */
+    const raced = Gesture.Race(...racers);
+    return pinchGesture ? Gesture.Simultaneous(raced, pinchGesture) : raced;
+  }, [bounceSV, canNextSV, canPrevSV, dirSV, edgeActive, edgeDimmerEnabled, edgeHapticFired, heightSV, owned, pageCountSV, pageSV, pending, pinchGesture, progress, styleSV, swipeEnabled, usesPeek, widthSV]);
 
-  const onWindow = useCallback(
-    (e: LayoutChangeEvent) => {
-      setHeight(Math.floor(e.nativeEvent.layout.height));
-    },
-    []
-  );
+  const onWindow = useCallback((e: LayoutChangeEvent) => {
+    setHeight(Math.floor(e.nativeEvent.layout.height));
+  }, []);
   const onFrame = useCallback(
     (e: LayoutChangeEvent) => {
-      setWidth(e.nativeEvent.layout.width);
-      widthSV.set(e.nativeEvent.layout.width);
+      const w = e.nativeEvent.layout.width;
+      const h = e.nativeEvent.layout.height;
+      setWidth(w);
+      widthSV.set(w);
+      heightSV.set(h);
     },
-    [widthSV]
+    [heightSV, widthSV]
   );
 
-  const currentStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dirSV.get() === 1 ? -progress.get() * widthSV.get() : 0 }],
+  const currentStyle = useAnimatedStyle(() => {
+    const mode = styleSV.get();
+    if (mode === 1) {
+      return {
+        opacity: dirSV.get() === 1 ? 1 - progress.get() : 1,
+        transform: [{ translateX: bounceSV.get() }],
+      };
+    }
+    return {
+      opacity: 1,
+      transform: [{ translateX: bounceSV.get() + (dirSV.get() === 1 ? -progress.get() * widthSV.get() : 0) }],
+    };
+  });
+  const peekStyle = useAnimatedStyle(() => {
+    const mode = styleSV.get();
+    if (mode === 1) {
+      return {
+        opacity: dirSV.get() === -1 ? progress.get() : dirSV.get() === 1 ? 1 : 0,
+        transform: [{ translateX: 0 }],
+      };
+    }
+    return {
+      opacity: 1,
+      transform: [{ translateX: dirSV.get() === -1 ? -(1 - progress.get()) * widthSV.get() : 0 }],
+    };
+  });
+  const currentDim = useAnimatedStyle(() => ({
+    opacity: styleSV.get() === 0 && dirSV.get() === -1 ? (1 - progress.get()) * DIM : 0,
   }));
-  const peekStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dirSV.get() === -1 ? -(1 - progress.get()) * widthSV.get() : 0 }],
+  const peekDim = useAnimatedStyle(() => ({
+    opacity: styleSV.get() === 0 && dirSV.get() === 1 ? (1 - progress.get()) * DIM : 0,
   }));
-  const currentDim = useAnimatedStyle(() => ({ opacity: dirSV.get() === -1 ? (1 - progress.get()) * DIM : 0 }));
-  const peekDim = useAnimatedStyle(() => ({ opacity: dirSV.get() === 1 ? (1 - progress.get()) * DIM : 0 }));
-  const currentShadow = useAnimatedStyle(() => ({ opacity: dirSV.get() === 1 ? Math.min(1, progress.get() * 6) * (1 - progress.get() * 0.6) : 0 }));
-  const peekShadow = useAnimatedStyle(() => ({ opacity: dirSV.get() === -1 ? Math.min(1, (1 - progress.get()) * 6) * (0.4 + progress.get() * 0.6) : 0 }));
+  const currentShadow = useAnimatedStyle(() => ({
+    opacity: styleSV.get() === 0 && dirSV.get() === 1 ? Math.min(1, progress.get() * 6) * (1 - progress.get() * 0.6) : 0,
+  }));
+  const peekShadow = useAnimatedStyle(() => ({
+    opacity: styleSV.get() === 0 && dirSV.get() === -1 ? Math.min(1, (1 - progress.get()) * 6) * (0.4 + progress.get() * 0.6) : 0,
+  }));
 
   const current = pages?.[page];
   const mask = current ? Math.max(0, current.end - current.start) : 0;
@@ -401,7 +607,7 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
   const copies: React.ReactElement[] = [];
   for (let i = from; i < to; i++) {
     children.push(<Measured key={items[i].key} index={i} item={items[i]} renderItem={renderItem} onItemLayout={onItemLayout} onItemLines={onItemLines} />);
-    if (animate)
+    if (usesPeek)
       copies.push(
         <View key={items[i].key} collapsable={false}>
           {renderItem(items[i], i, noLines)}
@@ -417,7 +623,7 @@ export function PagedView<T extends PagedItem>({ items, renderItem, initialIndex
   );
   const dim = (style: object) => <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, style]} />;
 
-  const peekLayer = animate ? (
+  const peekLayer = usesPeek ? (
     <Animated.View key="peek" pointerEvents="none" style={[layer, { zIndex: peekAbove ? 2 : 0 }, peekStyle]}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
         <ScrollView key={`${seg}`} ref={peekRef} scrollEnabled={false} showsVerticalScrollIndicator={false} style={{ opacity: peekP ? 1 : 0 }}>

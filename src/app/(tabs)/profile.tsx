@@ -9,19 +9,47 @@ import { DailyGoalSettings } from '@/components/profile/daily-goal-settings';
 import { Input, InputField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { usePalette } from '@/hooks/use-palette';
+import { isEs, LOCALE, plural, tx } from '@/i18n';
 import { pickFolder } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
 import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progress-transfer';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { isEs, LOCALE, plural, tx } from '@/i18n';
 
-function Row({ icon, title, hint, right, onPress, disabled, testID }: { icon: React.ReactNode; title: string; hint?: string; right?: React.ReactNode; onPress?: () => void; disabled?: boolean; testID?: string }) {
+type Appearance = 'light' | 'dark' | 'eink';
+
+function Row({
+  icon,
+  title,
+  hint,
+  right,
+  onPress,
+  disabled,
+  testID,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  hint?: string;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const hasRight = right != null;
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, minHeight: 60, paddingVertical: 12 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        ...(hasRight ? { flexWrap: 'wrap' as const, alignContent: 'center' as const } : {}),
+        gap: 14,
+        minHeight: 56,
+        paddingVertical: 12,
+      }}
+    >
       <View style={{ width: 24, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 120 }}>
+      <View style={{ flex: 1, minWidth: 120, justifyContent: 'center' }}>
         <Txt v="label">{title}</Txt>
         {!!hint && (
           <Txt v="caption" tone="muted" numberOfLines={2}>
@@ -32,7 +60,13 @@ function Row({ icon, title, hint, right, onPress, disabled, testID }: { icon: Re
       {right}
     </View>
   );
-  return onPress ? <Tap testID={testID} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} scale={0.99} style={{ opacity: disabled ? 0.5 : 1 }}>{body}</Tap> : body;
+  return onPress ? (
+    <Tap testID={testID} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} scale={0.99} style={{ opacity: disabled ? 0.5 : 1 }}>
+      {body}
+    </Tap>
+  ) : (
+    body
+  );
 }
 
 export default function Profile() {
@@ -42,7 +76,9 @@ export default function Profile() {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const openExternal = async (url: string) => {
-    try { await Linking.openURL(url); } catch {
+    try {
+      await Linking.openURL(url);
+    } catch {
       Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), url);
     }
   };
@@ -54,13 +90,20 @@ export default function Profile() {
     setTransferring(true);
     try {
       if (await exportProgress()) Alert.alert(tx('Copia guardada', 'Backup saved'), tx('El archivo de progreso se ha guardado en la carpeta que has elegido.', 'The progress file was saved in your chosen folder.'));
-    } catch { transferError(); } finally { setTransferring(false); }
+    } catch {
+      transferError();
+    } finally {
+      setTransferring(false);
+    }
   };
   const importBackup = async () => {
     setTransferring(true);
     try {
       const backup = await pickProgressBackup();
-      if (!backup) { setTransferring(false); return; }
+      if (!backup) {
+        setTransferring(false);
+        return;
+      }
       const bookCount = `${backup.books.length} ${plural(backup.books.length, ['libro', 'libros'], ['book', 'books'])}`;
       Alert.alert(
         tx('¿Restaurar el progreso?', 'Restore progress?'),
@@ -70,22 +113,59 @@ export default function Profile() {
         ),
         [
           { text: tx('Cancelar', 'Cancel'), style: 'cancel', onPress: () => setTransferring(false) },
-          { text: tx('Restaurar', 'Restore'), style: 'destructive', onPress: async () => {
-            try {
-              await importProgress(backup);
-              Alert.alert(tx('Progreso restaurado', 'Progress restored'), tx('Si faltan libros, selecciona su carpeta. Se reconocerán por su nombre y tamaño.', 'If books are missing, select their folder. Books are matched by filename and size.'));
-            } catch { transferError(); } finally { setTransferring(false); }
-          } },
+          {
+            text: tx('Restaurar', 'Restore'),
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await importProgress(backup);
+                Alert.alert(tx('Progreso restaurado', 'Progress restored'), tx('Si faltan libros, selecciona su carpeta. Se reconocerán por su nombre y tamaño.', 'If books are missing, select their folder. Books are matched by filename and size.'));
+              } catch {
+                transferError();
+              } finally {
+                setTransferring(false);
+              }
+            },
+          },
         ],
         { cancelable: false }
       );
-    } catch { transferError(); setTransferring(false); }
+    } catch {
+      transferError();
+      setTransferring(false);
+    }
   };
   useFocusEffect(useCallback(() => { setActive(true); return () => setActive(false); }, []));
   const s = useSettings();
   const folderName = useLibrary((l) => l.folderName);
   const folderUri = useLibrary((l) => l.folderUri);
   const sw = (v: boolean, on: (v: boolean) => void) => <Switch value={v} onValueChange={on} trackColor={{ false: p.line, true: p.ember }} thumbColor="#fff" />;
+
+  const appearance: Appearance = s.eink ? 'eink' : s.mode;
+  const setAppearance = (next: Appearance) => {
+    if (next === 'eink') {
+      s.set({
+        eink: true,
+        reader: { ...s.reader, theme: 'eink', layout: 'paged' as const, turnStyle: 'none' as const },
+      });
+    } else {
+      s.set({
+        eink: false,
+        mode: next,
+        reader: {
+          ...s.reader,
+          theme: s.reader.theme === 'eink' ? (next === 'light' ? 'paper' : 'night') : s.reader.theme,
+          turnStyle: s.reader.turnStyle === 'none' ? 'slide' : s.reader.turnStyle,
+        },
+      });
+    }
+  };
+
+  const appearanceOptions: { id: Appearance; label: string; Icon: typeof Sun }[] = [
+    { id: 'light', label: tx('Claro', 'Light'), Icon: Sun },
+    { id: 'dark', label: tx('Oscuro', 'Dark'), Icon: Moon },
+    { id: 'eink', label: 'E-ink', Icon: Contrast },
+  ];
 
   return (
     <Screen>
@@ -113,7 +193,7 @@ export default function Profile() {
       />
 
       <SectionTitle first>{tx('Retos', 'Challenges')}</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card style={{ paddingVertical: 6 }}>
         <DailyGoalSettings />
         <Row
           icon={<BookMarked size={17} color={p.gold} />}
@@ -123,7 +203,7 @@ export default function Profile() {
       </Card>
 
       <SectionTitle>{tx('Copia de progreso', 'Progress backup')}</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card style={{ paddingVertical: 6 }}>
         <Row testID="progress-export" disabled={transferring} icon={<Upload size={17} color={p.soft} />} title={tx('Exportar progreso', 'Export progress')} onPress={exportBackup} />
         <Row testID="progress-import" disabled={transferring} icon={<Download size={17} color={p.soft} />} title={tx('Importar progreso', 'Import progress')} onPress={importBackup} />
       </Card>
@@ -132,7 +212,45 @@ export default function Profile() {
       </Txt>
 
       <SectionTitle>{tx('Ajustes', 'Settings')}</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card style={{ paddingVertical: 6, gap: 4 }}>
+        <View style={{ paddingVertical: 10, gap: 10 }}>
+          <Txt v="caption" tone="muted">
+            {tx('Apariencia', 'Appearance')}
+          </Txt>
+          <View style={{ flexDirection: 'row', padding: 4, gap: 4, borderRadius: 14, backgroundColor: p.raised }}>
+            {appearanceOptions.map(({ id, label, Icon }) => {
+              const on = appearance === id;
+              return (
+                <Tap
+                  key={id}
+                  testID={`profile-appearance-${id}`}
+                  feedback="select"
+                  scale={0.98}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => setAppearance(id)}
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    borderRadius: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: on ? p.surface : 'transparent',
+                    borderWidth: on && p.ink ? 1 : 0,
+                    borderColor: p.text,
+                  }}
+                >
+                  <Icon size={15} color={on ? (p.ink ? p.text : p.ember) : p.muted} />
+                  <Txt v="label" numberOfLines={1} color={on ? p.text : p.muted} style={{ fontSize: 13.5, fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
+                    {label}
+                  </Txt>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
         <Row icon={<FolderOpen size={17} color={p.soft} />} title={tx('Carpeta de libros', 'Books folder')} hint={folderUri?.startsWith('file:///storage/') ? tx('Selecciona de nuevo para limitar el acceso', 'Select again to limit file access') : folderName ?? tx('Sin seleccionar', 'Not selected')} onPress={pickFolder} right={<Txt v="label" tone="ember">{tx('Cambiar', 'Change')}</Txt>} />
         <Row
           icon={<Bell size={17} color={p.soft} />}
@@ -163,26 +281,14 @@ export default function Profile() {
           />
         )}
         <Row icon={<Vibrate size={17} color={p.soft} />} title={tx('Vibración', 'Vibration')} right={sw(s.haptics, (v) => s.set({ haptics: v }))} />
-        <Row
-          icon={<Contrast size={17} color={p.soft} />}
-          title={tx('Tinta electrónica', 'E-ink screen')}
-          right={sw(s.eink, (v) =>
-            s.set({ eink: v, reader: { ...s.reader, theme: v ? 'eink' : s.reader.theme === 'eink' ? 'paper' : s.reader.theme, ...(v ? { layout: 'paged' as const } : {}) } })
-          )}
-        />
-        {!s.eink && (
-          <Row
-            icon={s.mode === 'dark' ? <Moon size={17} color={p.soft} /> : <Sun size={17} color={p.soft} />}
-            title={tx('Tema oscuro', 'Dark mode')}
-            right={sw(s.mode === 'dark', (v) => s.set({ mode: v ? 'dark' : 'light' }))}
-          />
-        )}
       </Card>
+
       <SectionTitle>{tx('Acerca de Ávido', 'About Ávido')}</SectionTitle>
-      <Card style={{ paddingVertical: 4 }}>
+      <Card style={{ paddingVertical: 6 }}>
         <Row testID="privacy-policy" icon={<Shield size={17} color={p.soft} />} title={tx('Política de privacidad', 'Privacy policy')} onPress={() => openExternal(`https://avido.alejandrofernandezcamello.me/${isEs ? 'es' : 'en'}/privacy/`)} />
         <Row icon={<Mail size={17} color={p.soft} />} title={tx('Soporte', 'Support')} hint="apps_alejandro@proton.me" onPress={() => openExternal('mailto:apps_alejandro@proton.me')} />
       </Card>
+
       <Sheet open={editingName} onClose={() => setEditingName(false)}>
         <View style={{ width: '100%', paddingTop: 8, gap: 16 }}>
           <Txt v="title">{tx('Tu nombre', 'Your name')}</Txt>

@@ -3,58 +3,66 @@ import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { Bar, Card, Cover, Cta, Divider, Flame, GUTTER, PageHeader, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
-import { Miga } from '@/components/mascot/miga';
+import { Bar, Card, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
 import { WeekStrip } from '@/components/home/week-strip';
+import { Miga } from '@/components/mascot/miga';
+import { formatMinutes } from '@/components/reader/reader-footer';
 import { levelProgress, streakMultiplier } from '@/game/levels';
 import { usePalette } from '@/hooks/use-palette';
-import { dayKey, greeting } from '@/lib/dates';
+import { fmtNum, plural, tx } from '@/i18n';
 import { dailyGoalForDate } from '@/lib/daily-goals';
+import { dayKey, greeting } from '@/lib/dates';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { pickFolder } from '@/lib/library';
 import { DEFAULT_SESSION_TARGET, SESSION_TARGETS, type SessionTarget } from '@/lib/reading-plan';
-import { FINISH_THRESHOLD, type Book } from '@/lib/types';
+import { personalCharsPerMin } from '@/lib/stats';
+import { CHARS_PER_PAGE, FINISH_THRESHOLD, type Book } from '@/lib/types';
 import { useGame, useStreak } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { fmtNum, plural, tx } from '@/i18n';
 
 function Header() {
+  const p = usePalette();
   const name = useSettings((s) => s.name);
   const streak = useStreak();
   const xp = useGame((s) => s.xp);
   const { level } = levelProgress(xp);
   const todayMet = useGame((s) => !!s.days[dayKey()]?.goalMet);
   return (
-    <PageHeader
-      right={
-        <Tap onPress={() => router.push('/trophies')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-            <Flame size={18} dim={!todayMet && streak === 0} />
-            <Txt v="number" style={{ fontSize: 16, lineHeight: 20 }} tone={todayMet ? 'gold' : 'text'}>
-              {streak}
-            </Txt>
-          </View>
-          <Txt v="mono" tone="soft">
-            {tx('Nv', 'Lv')} {level}
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 14, minHeight: 44 }}>
+      <Txt
+        v="title"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+        style={{ flex: 1, fontSize: 26, lineHeight: 32, letterSpacing: -0.6, fontFamily: fonts.displayBlack }}
+      >
+        {greeting()}
+        {name ? (
+          <Txt v="title" italic tone="ember" style={{ fontSize: 26, lineHeight: 32, fontFamily: fonts.displayBlackItalic }}>
+            {`, ${name}`}
           </Txt>
-        </Tap>
-      }
-      title={
-        <Txt v="display">
-          {greeting()}
-          {name ? ',' : ''}
-          {name ? (
-            <Txt v="display" italic tone="ember">
-              {'\n'}
-              {name}
-            </Txt>
-          ) : null}
+        ) : null}
+      </Txt>
+      <Tap
+        onPress={() => router.push('/trophies')}
+        accessibilityRole="button"
+        accessibilityLabel={tx(`Racha ${streak}, nivel ${level}`, `Streak ${streak}, level ${level}`)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11, minHeight: 36, borderRadius: 999, backgroundColor: p.surface }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <Flame size={15} dim={!todayMet && streak === 0} />
+          <Txt v="mono" tone={todayMet ? 'gold' : 'text'} style={{ fontSize: 12.5 }}>
+            {streak}
+          </Txt>
+        </View>
+        <Txt v="mono" tone="muted" style={{ fontSize: 11.5 }}>
+          {tx('Nv', 'Lv')} {level}
         </Txt>
-      }
-    />
+      </Tap>
+    </View>
   );
 }
 
@@ -71,124 +79,145 @@ function DayCard() {
   const mult = streakMultiplier(streak);
   const left = Math.max(0, Math.ceil(goal - sec / 60));
   return (
-    <Card style={{ padding: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 }}>
-        <Ring size={104} stroke={9} value={sec / (goal * 60)} color={met ? p.mint : p.ember}>
-          <Miga size={86} mood={met ? 'happy' : 'reading'} active={active} interactive />
+    <Card style={{ padding: 14, gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Ring size={74} stroke={7} value={sec / (goal * 60)} color={met ? p.mint : p.ember}>
+          <Miga size={58} mood={met ? 'happy' : 'reading'} active={active} interactive />
         </Ring>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           {met && (
-            <Txt v="eyebrow" color={p.mint}>
+            <Txt v="eyebrow" color={p.mint} style={{ fontSize: 9.5 }}>
               {tx('Meta cumplida', 'Goal reached')}
             </Txt>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
-            <Txt v="numeral" maxFontSizeMultiplier={1.25} style={{ fontSize: 40, lineHeight: 44 }}>
+            <Txt v="numeral" maxFontSizeMultiplier={1.2} style={{ fontSize: 32, lineHeight: 36 }}>
               {Math.floor(sec / 60)}
             </Txt>
             <Txt v="label" tone="muted">
               / {goal} min
             </Txt>
           </View>
-          <Txt v="caption" tone="soft">
-            {met ? tx('Hoy ya cuenta para la racha', 'Today counts for your streak') : tx(`Te faltan ${left} min`, `${left} min to go`)}
-          </Txt>
-          {(mult > 1 || freezes > 0) && (
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-              {mult > 1 && (
-                <View style={{ backgroundColor: p.goldSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
-                    XP ×{mult.toFixed(2)}
-                  </Txt>
-                </View>
-              )}
-              {freezes > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: p.frostSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Snowflake size={11} color={p.frost} />
-                  <Txt v="mono" color={p.frost} style={{ fontSize: 11 }}>
-                    {freezes}
-                  </Txt>
-                </View>
-              )}
-            </View>
-          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <Txt v="caption" tone="soft">
+              {met ? tx('Hoy ya cuenta para la racha', 'Today counts for your streak') : tx(`Te faltan ${left} min`, `${left} min to go`)}
+            </Txt>
+            {mult > 1 && (
+              <View style={{ backgroundColor: p.goldSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                <Txt v="mono" color={p.gold} style={{ fontSize: 10 }}>
+                  XP ×{mult.toFixed(2)}
+                </Txt>
+              </View>
+            )}
+            {freezes > 0 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: p.frostSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                <Snowflake size={10} color={p.frost} />
+                <Txt v="mono" color={p.frost} style={{ fontSize: 10 }}>
+                  {freezes}
+                </Txt>
+              </View>
+            )}
+          </View>
         </View>
       </View>
-      <Divider />
-      <View style={{ paddingHorizontal: 10, paddingTop: 14, paddingBottom: 12 }}>
-        <WeekStrip />
-      </View>
+      <WeekStrip />
     </Card>
   );
 }
 
-function NowReading({ book }: { book: Book }) {
+function NowReading({ book, charsPerMin }: { book: Book; charsPerMin: number }) {
   const p = usePalette();
   const [target, setTarget] = useState<SessionTarget>(DEFAULT_SESSION_TARGET);
   useFocusEffect(useCallback(() => { setTarget(DEFAULT_SESSION_TARGET); }, []));
-  const pages = book.totalChars ? Math.round((book.totalChars * (1 - book.progress)) / 1500) : book.pdfPages ? Math.round(book.pdfPages * (1 - book.progress)) : 0;
+  const totalChars = book.totalChars ?? (book.pdfPages ? book.pdfPages * CHARS_PER_PAGE : 0);
+  const leftChars = totalChars * (1 - book.progress);
+  const pages = totalChars > 0 ? Math.round(leftChars / CHARS_PER_PAGE) : 0;
+  const minsLeft = leftChars > 0 && charsPerMin > 0 ? leftChars / charsPerMin : 0;
   const open = () => router.push(`/reader/${book.id}`);
   return (
-    <View>
-      <Tap onPress={open} accessibilityRole="button" accessibilityLabel={tx(`Abrir ${book.title}`, `Open ${book.title}`)} scale={0.99} style={{ flexDirection: 'row', gap: 18 }}>
-        <Cover book={book} width={116} />
+    <Card style={{ padding: 16, gap: 14 }}>
+      <Tap onPress={open} accessibilityRole="button" accessibilityLabel={tx(`Abrir ${book.title}`, `Open ${book.title}`)} scale={0.99} style={{ flexDirection: 'row', gap: 16 }}>
+        <Cover book={book} width={100} />
         <View style={{ flex: 1, paddingTop: 2 }}>
-          <Txt v="title" numberOfLines={3} style={{ fontSize: 25, lineHeight: 29 }}>
+          <Txt v="title" numberOfLines={3} style={{ fontSize: 21, lineHeight: 25 }}>
             {book.title}
           </Txt>
           {!!book.author && (
-            <Txt v="body" tone="muted" numberOfLines={2} style={{ marginTop: 4, fontFamily: fonts.displayRegularItalic }}>
+            <Txt v="body" tone="muted" numberOfLines={1} style={{ marginTop: 4, fontSize: 14, fontFamily: fonts.displayRegularItalic }}>
               {book.author}
             </Txt>
           )}
-          <View style={{ flex: 1 }} />
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-              <Txt v="numeral" maxFontSizeMultiplier={1.2} style={{ fontSize: 24, lineHeight: 28 }} tone="ember">
+          <View style={{ flex: 1, minHeight: 12 }} />
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+              <Txt v="numeral" maxFontSizeMultiplier={1.2} style={{ fontSize: 22, lineHeight: 26 }} tone="ember">
                 {Math.floor(book.progress * 100)}%
               </Txt>
-              {pages > 0 && (
-                <Txt v="mono" tone="muted">
+              {minsLeft >= 1 ? (
+                <Txt v="mono" tone="muted" style={{ fontSize: 11.5 }}>
+                  ~{formatMinutes(minsLeft)} {tx('restantes', 'left')}
+                </Txt>
+              ) : pages > 0 ? (
+                <Txt v="mono" tone="muted" style={{ fontSize: 11.5 }}>
                   {tx(`quedan ${fmtNum(pages)} ${plural(pages, ['pág', 'pág'], ['p', 'pp'])}`, `${fmtNum(pages)} pp left`)}
                 </Txt>
-              )}
+              ) : null}
             </View>
             <Bar value={book.progress} height={5} />
           </View>
         </View>
       </Tap>
-      <View testID="reading-plan" style={{ marginTop: 22, gap: 12 }}>
-        <Txt v="headline">{tx('A tu ritmo', 'At your own pace')}</Txt>
-        <View accessibilityRole="radiogroup" accessibilityLabel={tx('Aviso de lectura', 'Reading reminder')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {[null, ...SESSION_TARGETS].map((minutes) => (
-            <Tap
-              key={minutes ?? 'none'}
-              testID={`reading-step-${minutes ?? 'none'}`}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: target === minutes }}
-              accessibilityLabel={minutes === null ? tx('Sin tiempo', 'No timer') : tx(`${minutes} minutos`, `${minutes} minutes`)}
-              onPress={() => setTarget(minutes)}
-              style={{ flexGrow: 1, minWidth: 64, paddingHorizontal: 10, minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: target === minutes ? p.ember : p.line, backgroundColor: target === minutes ? p.emberSoft : 'transparent' }}
-            >
-              <Txt v="label" tone={target === minutes ? 'ember' : 'soft'}>{minutes === null ? tx('Sin tiempo', 'No timer') : `${minutes} min`}</Txt>
-            </Tap>
-          ))}
+
+      <View testID="reading-plan" style={{ gap: 10 }}>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={tx('Aviso de lectura', 'Reading reminder')}
+          style={{ flexDirection: 'row', padding: 4, gap: 4, borderRadius: 14, backgroundColor: p.raised }}
+        >
+          {[null, ...SESSION_TARGETS].map((minutes) => {
+            const on = target === minutes;
+            return (
+              <Tap
+                key={minutes ?? 'none'}
+                testID={`reading-step-${minutes ?? 'none'}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={minutes === null ? tx('Sin tiempo', 'No timer') : tx(`${minutes} minutos`, `${minutes} minutes`)}
+                onPress={() => setTarget(minutes)}
+                style={{
+                  flex: 1,
+                  minHeight: 42,
+                  paddingHorizontal: 4,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  borderRadius: 10,
+                  backgroundColor: on ? p.surface : 'transparent',
+                }}
+              >
+                <Txt v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} color={on ? p.ember : p.muted} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }}>
+                  {minutes === null ? tx('Sin tiempo', 'No timer') : `${minutes} min`}
+                </Txt>
+              </Tap>
+            );
+          })}
         </View>
+
         <Tap
           testID="reading-start"
           accessibilityRole="button"
           accessibilityLabel={target === null ? tx('Seguir leyendo', 'Continue reading') : tx(`Leer ${target} minutos`, `Read for ${target} minutes`)}
           onPress={() => router.push({ pathname: '/reader/[id]', params: { id: book.id, ...(target === null ? {} : { targetMin: String(target) }) } })}
-          style={{ backgroundColor: p.ember, borderRadius: 16, minHeight: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+          style={{ backgroundColor: p.ember, borderRadius: 14, minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
         >
           <Play size={16} color={p.onEmber} fill={p.onEmber} />
           <Txt v="headline" color={p.onEmber}>{target === null ? tx('Seguir leyendo', 'Continue reading') : tx(`Leer ${target} min`, `Read for ${target} min`)}</Txt>
         </Tap>
+
         {book.progress >= FINISH_THRESHOLD && (
-          <Cta kind="quiet" label={tx('Terminar', 'Finish')} icon={<Check size={16} color={p.text} />} onPress={() => useGame.getState().finishBook(book.id)} />
+          <Cta kind="quiet" compact label={tx('Terminar', 'Finish')} icon={<Check size={16} color={p.text} />} onPress={() => useGame.getState().finishBook(book.id)} />
         )}
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -213,7 +242,9 @@ export default function Today() {
   const p = usePalette();
   const booksMap = useLibrary((s) => s.books);
   const folder = useLibrary((s) => s.folderUri);
+  const days = useGame((s) => s.days);
   const { done, quests } = useQuestSummary();
+  const charsPerMin = useMemo(() => personalCharsPerMin(days), [days]);
   const { current, shelf, suggestion } = useMemo(() => {
     const all = Object.values(booksMap).filter((b) => !b.missing);
     const reading = all.filter((b) => b.lastOpenedAt && !b.finishedAt).sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
@@ -226,13 +257,11 @@ export default function Today() {
     <Screen>
       <Header />
       {hero && current ? (
-        <View style={{ marginTop: 6 }}>
-          <NowReading key={hero.id} book={hero} />
-        </View>
+        <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} />
       ) : (
         <>
           <SectionTitle first>{hero ? tx('Para empezar', 'Up next') : tx('Tu biblioteca', 'Your library')}</SectionTitle>
-          {hero ? <NowReading key={hero.id} book={hero} /> : !folder ? <EmptyLibrary /> : (
+          {hero ? <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} /> : !folder ? <EmptyLibrary /> : (
             <Card>
               <Txt v="title">{tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
               <View style={{ height: 16 }} />
@@ -241,8 +270,9 @@ export default function Today() {
           )}
         </>
       )}
-      <SectionTitle>{tx('Tu día', 'Your day')}</SectionTitle>
-      <DayCard />
+      <View style={{ marginTop: 14 }}>
+        <DayCard />
+      </View>
       <SectionTitle
         right={
           <Txt v="mono" color={p.gold} style={{ fontSize: 11 }}>
