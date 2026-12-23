@@ -28,7 +28,7 @@ Android · Spanish & English · Free & open source · MIT licensed
 
 ## 🔥 Make the next chapter easier to start
 
-- **Feel every little win** — Earn XP, level up and unlock 32 achievements as you read.
+- **Feel every little win** — Earn XP, level up and unlock 172 achievements as you read.
 - **Find your own rhythm** — Choose a daily goal, build a streak and let streak freezes cover an occasional missed day.
 - **See how far you've come** — Follow your reading activity and work towards your yearly book challenge.
 - **Have a reason to return** — Three daily quests and Miga, your little reading companion, add a playful nudge.

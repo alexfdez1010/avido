@@ -95,6 +95,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'react-native-blob-util',
     './plugins/with-release-signing',
     './plugins/with-volume-keys',
+    './plugins/with-unclipped-text',
   ],
   experiments: {
     typedRoutes: true,

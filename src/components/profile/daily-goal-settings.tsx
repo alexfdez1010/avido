@@ -22,10 +22,10 @@ export function DailyGoalSettings() {
   };
 
   return (
-    <View style={{ paddingTop: 12, paddingBottom: 16, gap: 8 }}>
+    <View style={{ paddingVertical: 6, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48 }}>
-          <Timer size={20} color={p.ember} />
+          <View style={{ width: 24, alignItems: 'center' }}><Timer size={17} color={p.ember} /></View>
           <Txt v="label">{s.weeklyGoalsEnabled ? tx('Meta de hoy', "Today's goal") : tx('Meta diaria', 'Daily goal')}</Txt>
         </View>
         {s.weeklyGoalsEnabled ? (
@@ -43,10 +43,10 @@ export function DailyGoalSettings() {
           />
         )}
       </View>
-      <Tap testID="weekly-goals-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
-        <CalendarDays size={18} color={p.soft} />
+      <Tap testID="weekly-goals-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48 }}>
+        <View style={{ width: 24, alignItems: 'center' }}><CalendarDays size={17} color={p.soft} /></View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt v="caption" tone="soft">{tx('Objetivos por día', 'Goals by weekday')}</Txt>
+          <Txt v="label">{tx('Objetivos por día', 'Goals by weekday')}</Txt>
           {s.weeklyGoalsEnabled && <Txt v="caption" tone="muted">{tx('Plan semanal activo', 'Weekly plan active')}</Txt>}
         </View>
         {expanded ? <ChevronUp size={18} color={p.soft} /> : <ChevronDown size={18} color={p.soft} />}
@@ -55,7 +55,7 @@ export function DailyGoalSettings() {
         <View testID="weekly-goals-editor" style={{ gap: 12, paddingTop: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Txt v="label" style={{ flex: 1 }}>{tx('Una meta para cada día', 'A goal for each day')}</Txt>
-            <Switch testID="weekly-goals-toggle" accessibilityLabel={tx('Una meta para cada día', 'A goal for each day')} value={s.weeklyGoalsEnabled} onValueChange={(weeklyGoalsEnabled) => update({ weeklyGoalsEnabled, weeklyGoalMin: s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin) })} trackColor={{ false: p.line, true: p.ember }} thumbColor="#fff" />
+            <Switch testID="weekly-goals-toggle" accessibilityLabel={tx('Una meta para cada día', 'A goal for each day')} value={s.weeklyGoalsEnabled} onValueChange={(weeklyGoalsEnabled) => update({ weeklyGoalsEnabled, weeklyGoalMin: s.weeklyGoalMin ?? uniformWeekGoal(s.dailyGoalMin) })} trackColor={{ false: p.muted, true: p.ember }} thumbColor="#fff" />
           </View>
           {s.weeklyGoalsEnabled && (
             <View style={{ gap: 4 }}>

@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { ACHIEVEMENTS, type AchievementContext } from '@/game/achievements';
+import { earnedAchievements } from '@/game/achievements';
+import { buildAchievementContext, type HistoryInput } from '@/game/insights';
 import { levelFromXp, levelTitle, streakMultiplier } from '@/game/levels';
 import { questsForDay } from '@/game/quests';
 import type { Celebration, DayLog } from '@/game/types';
 import { emptyDay } from '@/game/types';
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
 import { dailyGoalForDate } from '@/lib/daily-goals';
+import type { Book } from '@/lib/types';
 
 import { useLibrary } from './library';
 import { useSettings } from './settings';
@@ -57,6 +59,10 @@ export function computeStreak(days: Record<string, DayLog>, today = new Date()):
     d = addDays(d, -1);
   }
   return n;
+}
+
+export function achievementContext(game: HistoryInput & { xp: number; bestStreak: number }, books: Record<string, Book>) {
+  return buildAchievementContext(game, Object.values(books), Math.max(game.bestStreak, computeStreak(game.days)), levelFromXp(game.xp));
 }
 
 export const useGame = create<GameState>()(
@@ -254,34 +260,26 @@ export const useGame = create<GameState>()(
 
         evaluate: () => {
           const s = get();
-          const books = Object.values(useLibrary.getState().books);
-          const ctx: AchievementContext = {
-            totalSec: s.totalSec,
-            totalPages: s.totalPages,
-            finished: s.finished.length,
-            bestStreak: Math.max(s.bestStreak, computeStreak(s.days)),
-            longestSession: s.longestSession,
-            librarySize: books.filter((b) => !b.missing).length,
-            goalsMet: s.goalsMet,
-            questsDone: s.questsDone,
-            level: levelFromXp(s.xp),
-            booksOpened: books.filter((b) => b.firstOpenedAt).length,
-            nightOwl: !!s.flags.nightOwl,
-            earlyBird: !!s.flags.earlyBird,
-            weekend: !!s.flags.weekend,
-            speedReader: !!s.flags.speedReader,
-          };
-          const fresh = ACHIEVEMENTS.filter((a) => !s.unlocked[a.id] && a.metric(ctx) >= a.target);
+          const ctx = achievementContext(s, useLibrary.getState().books);
+          const fresh = earnedAchievements(ctx, s.unlocked, s.xp, levelFromXp);
           if (!fresh.length) return;
-          const unlocked = { ...s.unlocked };
-          for (const a of fresh) unlocked[a.id] = Date.now();
-          set({ unlocked });
-          for (const a of fresh) {
-            const { key, log } = today();
-            gainXp(a.xp, log, key);
-            push({ kind: 'achievement', title: a.title, subtitle: a.desc, big: a.glyph, xp: a.xp });
+          const now = Date.now();
+          set({ unlocked: { ...s.unlocked, ...Object.fromEntries(fresh.map((a) => [a.id, now])) } });
+          const xp = fresh.reduce((sum, a) => sum + a.xp, 0);
+          // Several at once, such as after an update or a restored backup, share one celebration.
+          if (fresh.length > 2) {
+            push({
+              kind: 'achievement',
+              title: tx(`${fresh.length} logros nuevos`, `${fresh.length} new achievements`),
+              subtitle: '',
+              xp,
+              achievements: [...fresh].sort((a, b) => b.xp - a.xp).map((a) => a.id),
+            });
+          } else {
+            for (const a of fresh) push({ kind: 'achievement', title: a.title, subtitle: a.desc, xp: a.xp, achievements: [a.id] });
           }
-          get().evaluate();
+          const { key, log } = today();
+          gainXp(xp, log, key);
         },
       };
     },

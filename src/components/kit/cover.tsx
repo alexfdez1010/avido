@@ -15,6 +15,12 @@ export const Cover = memo(function Cover({ book, width, radius = 6 }: { book: Pi
   const height = Math.round(width * 1.5);
   const tiny = width < 68;
   const small = width < 96;
+  const padLeft = tiny ? 7 : small ? 9 : 14;
+  const padRight = tiny ? 6 : small ? 8 : 13;
+  const baseSize = tiny ? 8.5 : small ? 11.5 : Math.min(24, Math.max(14, width / 7.8));
+  // Shrink until the longest word fits on a line, so it never breaks in the middle.
+  const longestWord = Math.max(1, ...book.title.split(/[\s-]+/).map((w) => w.length));
+  const titleSize = Math.max(7, Math.min(baseSize, (width - padLeft - padRight) / (longestWord * 0.62)));
   const showAuthor = !!book.author && !small;
   const showBadge = book.format !== 'epub' && width >= 44;
   return (
@@ -35,26 +41,29 @@ export const Cover = memo(function Cover({ book, width, radius = 6 }: { book: Pi
         <View
           style={{
             flex: 1,
-            paddingLeft: tiny ? 7 : small ? 9 : 14,
-            paddingRight: tiny ? 6 : small ? 8 : 13,
+            paddingLeft: padLeft,
+            paddingRight: padRight,
             paddingTop: tiny ? 8 : small ? 10 : 18,
             paddingBottom: showBadge ? (tiny ? 24 : 28) : (small ? 8 : 14),
             justifyContent: 'space-between',
           }}
         >
-          <Txt
-            numberOfLines={tiny ? 2 : small ? 3 : 4}
-            textBreakStrategy="simple"
-            maxFontSizeMultiplier={1.1}
-            style={{
-              fontFamily: fonts.displayItalic,
-              fontSize: tiny ? 8.5 : small ? 11.5 : Math.min(24, Math.max(14, width / 7.8)),
-              lineHeight: tiny ? 11 : small ? 14 : Math.min(28, Math.max(17, width / 6.5)),
-              color: hsl(book.hue, 30, 93),
-            }}
-          >
-            {book.title}
-          </Txt>
+          {/* A thumbnail this narrow cannot fit a readable title, and its row already shows it. */}
+          {width >= 48 && (
+            <Txt
+              numberOfLines={tiny ? 2 : small ? 3 : 4}
+              textBreakStrategy="simple"
+              maxFontSizeMultiplier={1.1}
+              style={{
+                fontFamily: fonts.displayItalic,
+                fontSize: titleSize,
+                lineHeight: Math.round(titleSize * 1.22),
+                color: hsl(book.hue, 30, 93),
+              }}
+            >
+              {book.title}
+            </Txt>
+          )}
           {showAuthor && (
             <Txt
               numberOfLines={2}

@@ -1,10 +1,14 @@
 import { Image } from 'expo-image';
 import React, { memo, useState } from 'react';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text as RNText, View, useWindowDimensions, type TextProps } from 'react-native';
 
 import type { Block } from '@/lib/types';
 import { fonts, type ReadingFont } from '@/theme/fonts';
 import type { ReaderTheme } from '@/theme/palette';
+
+/** Visible overflow keeps italic overhangs whole at the edges of the column. */
+const unclipped = { overflow: 'visible' } as const;
+const Text = ({ style, ...rest }: TextProps) => <RNText {...rest} style={[unclipped, style]} />;
 
 export type TextLine = { y: number; height: number };
 export type OnLines = (offset: number, lines: TextLine[]) => void;

@@ -7,8 +7,11 @@ import { Bar, Card, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, 
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
 import { WeekStrip } from '@/components/home/week-strip';
 import { Miga } from '@/components/mascot/miga';
+import { NextRow } from '@/components/trophies/next-row';
 import { formatMinutes } from '@/components/reader/reader-footer';
+import { nextAchievements } from '@/game/achievements';
 import { levelProgress, streakMultiplier } from '@/game/levels';
+import { useAchievementContext } from '@/hooks/use-achievements';
 import { usePalette } from '@/hooks/use-palette';
 import { fmtNum, plural, tx } from '@/i18n';
 import { dailyGoalForDate } from '@/lib/daily-goals';
@@ -238,6 +241,18 @@ function EmptyLibrary() {
   );
 }
 
+function NextAchievement() {
+  const ctx = useAchievementContext();
+  const unlocked = useGame((s) => s.unlocked);
+  const next = useMemo(() => nextAchievements(ctx, unlocked, 1)[0], [ctx, unlocked]);
+  if (!next) return null;
+  return (
+    <Card style={{ marginTop: 14, paddingVertical: 6 }}>
+      <NextRow a={next} ctx={ctx} onPress={() => router.push(`/achievements/${next.collection}`)} />
+    </Card>
+  );
+}
+
 export default function Today() {
   const p = usePalette();
   const booksMap = useLibrary((s) => s.books);
@@ -283,6 +298,7 @@ export default function Today() {
         {tx('Misiones', 'Quests')}
       </SectionTitle>
       <QuestsCard />
+      <NextAchievement />
       {shelf.length > 0 && (
         <>
           <SectionTitle

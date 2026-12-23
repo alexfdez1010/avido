@@ -48,7 +48,7 @@ export function Cta({ label, onPress, kind = 'primary', icon, loading, disabled,
       }}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <View>{icon}</View> : null}
-      <ButtonText style={{ color: fg, fontFamily: fonts.uiBold, fontSize: compact ? 14 : 16, letterSpacing: -0.1, fontWeight: undefined, flexShrink: 1, textAlign: 'center' }}>{label}</ButtonText>
+      <ButtonText style={{ overflow: 'visible', color: fg, fontFamily: fonts.uiBold, fontSize: compact ? 14 : 16, letterSpacing: -0.1, fontWeight: undefined, flexShrink: 1, textAlign: 'center' }}>{label}</ButtonText>
     </Button>
   );
 }

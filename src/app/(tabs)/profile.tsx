@@ -139,7 +139,7 @@ export default function Profile() {
   const s = useSettings();
   const folderName = useLibrary((l) => l.folderName);
   const folderUri = useLibrary((l) => l.folderUri);
-  const sw = (v: boolean, on: (v: boolean) => void) => <Switch value={v} onValueChange={on} trackColor={{ false: p.line, true: p.ember }} thumbColor="#fff" />;
+  const sw = (v: boolean, on: (v: boolean) => void) => <Switch value={v} onValueChange={on} trackColor={{ false: p.muted, true: p.ember }} thumbColor="#fff" />;
 
   const appearance: Appearance = s.eink ? 'eink' : s.mode;
   const setAppearance = (next: Appearance) => {
@@ -197,7 +197,7 @@ export default function Profile() {
         <DailyGoalSettings />
         <Row
           icon={<BookMarked size={17} color={p.gold} />}
-          title={tx('Libros este año', 'Books this year')}
+          title={tx('Libros al año', 'Books a year')}
           right={<Stepper value={s.yearlyGoal} step={1} min={1} max={200} display={`${s.yearlyGoal}`} label={tx('libros al año', 'books per year')} valueMinWidth={48} onChange={(v) => s.set({ yearlyGoal: v })} />}
         />
       </Card>

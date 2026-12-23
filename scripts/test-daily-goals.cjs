@@ -93,7 +93,8 @@ for (let weekday = 0; weekday < 7; weekday++) test(`rewards and quests use weekd
   const game = load('src/store/game.ts', {
     zustand: { create: storeFactory },
     'zustand/middleware': { persist: (init) => init },
-    '@/game/achievements': { ACHIEVEMENTS: [] },
+    '@/game/achievements': { earnedAchievements: () => [] },
+    '@/game/insights': { buildAchievementContext: () => ({}) },
     '@/game/levels': { levelFromXp: () => 1, levelTitle: () => 'Reader', streakMultiplier: () => 1 },
     '@/game/quests': { questsForDay: (_key, goal) => { questGoals.push(goal); return []; } },
     '@/game/types': { emptyDay },

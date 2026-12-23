@@ -45,3 +45,13 @@ search recovery, tab navigation, reader entry and Back. Record native screenshot
 and motion evidence under the ignored `artifacts/android/` directory. Emulator
 checks do not establish a sustained 60 fps performance result on physical devices
 or iOS compatibility.
+
+## Text clipping
+
+Android cuts glyphs that reach past the measured text box, such as descenders under
+a tight line height and italic overhangs. Two clips are involved, and both are off:
+
+- React Native defaults text to `overflow: 'hidden'`. The shared text components set
+  `visible`. Render text through `Txt`, not the React Native `Text`.
+- Android's `TextView` clips to its content box. `plugins/with-unclipped-text.js`
+  adds a fully transparent shadow to the theme, which widens that clip.

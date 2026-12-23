@@ -80,7 +80,7 @@ function TabBar({ state, navigation }: TabBarProps) {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.78}
-                maxFontSizeMultiplier={1.15}
+                maxFontSizeMultiplier={1}
                 style={{ fontSize: 11.5, lineHeight: 15, fontFamily: focused ? fonts.uiBold : fonts.uiMedium, paddingHorizontal: 2, textAlign: 'center' }}
                 color={focused ? p.text : p.muted}
               >

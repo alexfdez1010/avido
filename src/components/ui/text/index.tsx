@@ -7,6 +7,9 @@ import { textStyle } from './styles';
 type ITextProps = React.ComponentProps<typeof RNText> &
   VariantProps<typeof textStyle>;
 
+/** React Native hides text overflow by default, which cuts descenders and italic overhangs. See plugins/with-unclipped-text.js. */
+const unclipped = { overflow: 'visible' } as const;
+
 const Text = React.forwardRef<React.ComponentRef<typeof RNText>, ITextProps>(
   function Text(
     {
@@ -19,6 +22,7 @@ const Text = React.forwardRef<React.ComponentRef<typeof RNText>, ITextProps>(
       sub,
       italic,
       highlight,
+      style,
       ...props
     },
     ref
@@ -37,6 +41,7 @@ const Text = React.forwardRef<React.ComponentRef<typeof RNText>, ITextProps>(
           class: className,
         })}
         {...props}
+        style={[unclipped, style]}
         ref={ref}
       />
     );

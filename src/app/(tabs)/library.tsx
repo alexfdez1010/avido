@@ -1,8 +1,8 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { ArrowUpDown, BookOpen, Check, ChevronDown, Compass, FolderOpen, LayoutGrid, List, MoreVertical, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
+import { BookOpen, Check, ChevronDown, Compass, FolderOpen, LayoutGrid, List, MoreVertical, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Alert, RefreshControl, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bar, Cover, Cta, GUTTER, PageHeader, Sheet, TAB_BAR_SPACE, Tap, Txt } from '@/components/kit';
@@ -23,8 +23,8 @@ type Filter = 'all' | 'reading' | 'new' | 'done';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: tx('Todos', 'All') },
   { id: 'reading', label: tx('Leyendo', 'Reading') },
-  { id: 'new', label: tx('Por empezar', 'Not started') },
-  { id: 'done', label: tx('Terminados', 'Finished') },
+  { id: 'new', label: tx('Sin leer', 'Unread') },
+  { id: 'done', label: tx('Leídos', 'Finished') },
 ];
 
 const SORTS: { id: LibrarySort; label: string }[] = [
@@ -206,17 +206,6 @@ export default function Library() {
             >
               {libraryView === 'grid' ? <List size={18} color={p.soft} /> : <LayoutGrid size={18} color={p.soft} />}
             </Tap>
-            <Tap
-              testID="library-sort-open"
-              onPress={() => setSortOpen(true)}
-              accessibilityLabel={tx('Ordenar biblioteca', 'Sort library')}
-              style={iconBtn}
-            >
-              <ArrowUpDown size={18} color={librarySort === 'recent' ? p.soft : p.ember} />
-            </Tap>
-            <Tap onPress={() => scanLibrary()} accessibilityLabel={tx('Actualizar', 'Refresh')} style={iconBtn}>
-              <RefreshCw size={18} color={p.soft} />
-            </Tap>
             {DISCOVER_ENABLED && (
               <Tap onPress={() => router.push('/discover')} accessibilityLabel={tx('Descubrir', 'Discover')} style={[iconBtn, { backgroundColor: p.emberSoft, borderColor: 'transparent' }]}>
                 <Compass size={19} color={p.ember} />
@@ -225,24 +214,33 @@ export default function Library() {
           </View>
         }
       >
-        <Tap onPress={pickFolder} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 40 }}>
-          <FolderOpen size={15} color={p.ember} />
-          <Txt v="label" tone="ember" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {folderName ?? tx('Elegir carpeta', 'Choose folder')}
-          </Txt>
-          {scan.scanning && (
-            <Txt v="mono" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {scan.message}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Tap onPress={pickFolder} accessibilityRole="button" style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
+            <FolderOpen size={16} color={p.ember} />
+            <Txt v="label" tone="ember" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {folderName ?? tx('Elegir carpeta', 'Choose folder')}
             </Txt>
+          </Tap>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {scan.scanning && (
+              <Txt v="mono" tone="muted" numberOfLines={1}>
+                {scan.message}
+              </Txt>
+            )}
+          </View>
+          {!!folderUri && (
+            <Tap onPress={() => scanLibrary()} disabled={scan.scanning} accessibilityRole="button" accessibilityLabel={tx('Actualizar', 'Refresh')} style={[iconBtn, { opacity: scan.scanning ? 0.4 : 1 }]}>
+              <RefreshCw size={18} color={p.soft} />
+            </Tap>
           )}
-        </Tap>
+        </View>
         {scan.scanning && scan.progress > 0 && scan.progress < 1 && (
           <View style={{ marginTop: 8 }}>
             <Bar value={scan.progress} height={3} />
           </View>
         )}
       </PageHeader>
-      <Input style={{ marginTop: 10, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
+      <Input style={{ marginTop: 0, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
         <InputSlot style={{ paddingLeft: 14 }}>
           <Search size={17} color={p.muted} />
         </InputSlot>
@@ -253,7 +251,7 @@ export default function Library() {
           </InputSlot>
         )}
       </Input>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -GUTTER }} contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER }}>
+      <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
         {FILTERS.map((f) => {
           const on = f.id === filter;
           return (
@@ -264,22 +262,24 @@ export default function Library() {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               onPress={() => setFilter(f.id)}
-              style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: on ? p.text : p.surface, justifyContent: 'center' }}
+              style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 22, backgroundColor: on ? p.text : p.surface, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Txt v="label" style={{ fontSize: 13.5, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.bg : p.muted}>
+              <Txt v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.bg : p.muted}>
                 {f.label}
               </Txt>
             </Tap>
           );
         })}
-      </ScrollView>
+      </View>
       {list.length > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 14 }}>
           <Txt v="mono" tone="muted" style={{ fontSize: 11.5 }}>
             {list.length} {plural(list.length, ['libro', 'libros'], ['book', 'books'])}
           </Txt>
           <Tap
+            testID="library-sort-open"
             feedback="select"
+            hitSlop={{ top: 7, bottom: 7 }}
             onPress={() => setSortOpen(true)}
             accessibilityRole="button"
             accessibilityLabel={tx(`Orden actual: ${sortLabel}`, `Current sort: ${sortLabel}`)}
@@ -382,11 +382,6 @@ export default function Library() {
               <View style={{ width: cw }}>
                 <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
                   <Cover book={item} width={cw} />
-                  {item.finishedAt && (
-                    <View style={{ position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: p.mint, alignItems: 'center', justifyContent: 'center' }}>
-                      <Check size={13} color={p.bg} strokeWidth={3} />
-                    </View>
-                  )}
                 </Tap>
                 {item.progress > 0 && !item.finishedAt && (
                   <View style={{ marginTop: 8 }}>
@@ -395,13 +390,21 @@ export default function Library() {
                 )}
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 8, gap: 4 }}>
                   <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280} feedback={false} style={{ flex: 1, minWidth: 0 }}>
-                    <Txt v="label" numberOfLines={2} style={{ fontSize: 14.5, lineHeight: 19, fontFamily: fonts.uiBold }}>
+                    <Txt v="label" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ fontSize: 14.5, lineHeight: 19, fontFamily: fonts.uiBold }}>
                       {item.title}
                     </Txt>
                     {!!item.author && (
                       <Txt v="caption" tone="muted" numberOfLines={1} style={{ fontSize: 12.5, marginTop: 2 }}>
                         {item.author}
                       </Txt>
+                    )}
+                    {!!item.finishedAt && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                        <Check size={13} color={p.mint} strokeWidth={3} />
+                        <Txt v="caption" color={p.mint} style={{ fontFamily: fonts.uiMedium }}>
+                          {tx('Terminado', 'Finished')}
+                        </Txt>
+                      </View>
                     )}
                   </Tap>
                   <Tap

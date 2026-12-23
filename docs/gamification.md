@@ -17,7 +17,7 @@ Rules live in `src/game/` (pure functions) and are applied by `src/store/game.ts
 ## Levels
 
 - XP required for level `n`: `round(80 × (n − 1)^1.7)`.
-- A new title every three levels (Curious → Ink legend).
+- A new title every three levels up to level 31 (Curious → Ink legend), then veteran titles at levels 40, 50, 60, 75, 90, 110, 130, 160 and 200.
 
 ## Streaks
 
@@ -31,7 +31,14 @@ Three quests per day, picked deterministically from a pool seeded by the date (`
 
 ## Achievements
 
-32 achievements (`src/game/achievements.ts`) covering books opened and finished, library size, streaks, pages, session length, goals met, quests, levels and reading habits (night owl, early bird, weekend, speed reader). Achievement IDs are persisted — never rename them.
+172 achievements (`src/game/achievements.ts`) in ten collections: pages, reading time, streaks, shelf, variety, times of day, dates, quests, mastery and secrets.
+
+- Metrics are derived from saved history by `buildAchievementContext` (`src/game/insights.ts`), so past reading counts and no data migration is needed.
+- XP sets one of four tiers, named after bookbinding (paperback, hardcover, deluxe edition, incunabulum). The tier sets the medal shape and colour.
+- Locked secrets show a hint instead of their title and condition. They are never suggested as upcoming.
+- Upcoming achievements show the closest ones to unlock, one per collection.
+- Everything earned is awarded in a single pass, including achievements that depend on level or on other achievements. Three or more at once share one celebration.
+- Achievement IDs are persisted in progress and backups. Never rename or reuse them.
 
 ## Yearly challenge
 

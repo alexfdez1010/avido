@@ -79,7 +79,7 @@ export function LiveToast({ theme, top, enabled = true, targetEnabled = enabled,
       ) : (
         <Txt v="label" style={{ flexShrink: 1, color: '#F3EDE2' }} numberOfLines={1}>
           {toast.item.title}
-          {toast.item.kind === 'quest' || toast.item.kind === 'achievement' ? ` · ${toast.item.subtitle}` : ''}
+          {toast.item.subtitle && (toast.item.kind === 'quest' || toast.item.kind === 'achievement') ? ` · ${toast.item.subtitle}` : ''}
         </Txt>
       )}
       {toast.type === 'target' && (

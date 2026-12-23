@@ -24,6 +24,8 @@ export type Celebration = {
   subtitle: string;
   big?: string;
   xp?: number;
+  /** Unlocked achievements, most valuable first, when this celebrates any. */
+  achievements?: string[];
 };
 
 export const emptyDay = (): DayLog => ({

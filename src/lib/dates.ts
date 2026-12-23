@@ -70,7 +70,7 @@ export function formatClock(totalSec: number): string {
 
 export function greeting(d: Date = new Date()): string {
   const h = d.getHours();
-  if (h < 6) return tx('Buenas noches, lector nocturno', 'Hello, night owl');
+  if (h < 6) return tx('A deshoras', 'Up late');
   if (h < 13) return tx('Buenos días', 'Good morning');
   if (h < 21) return tx('Buenas tardes', 'Good afternoon');
   return tx('Buenas noches', 'Good evening');

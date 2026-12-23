@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -16,12 +17,14 @@ import Animated, {
 
 import { Miga } from '@/components/mascot/miga';
 import { Cta, haptic, Txt } from '@/components/kit';
+import { Medal } from '@/components/trophies/medal';
+import { ACHIEVEMENTS_BY_ID } from '@/game/achievements';
 import type { Celebration } from '@/game/types';
 import { usePalette } from '@/hooks/use-palette';
 import { seededRandom } from '@/lib/hash';
 import { useGame } from '@/store/game';
 import { fonts } from '@/theme/fonts';
-import { tx } from '@/i18n';
+import { fmtNum, tx } from '@/i18n';
 
 function Particle({ i, color, seed }: { i: number; color: string; seed: number }) {
   const rand = useMemo(() => seededRandom(seed * 131 + i * 17), [seed, i]);
@@ -72,6 +75,7 @@ function Card({ c, onDone }: { c: Celebration; onDone: () => void }) {
     pop.value = still ? 1 : withSpring(1, { damping: 20, stiffness: 220 });
   }, [c, pop, still]);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const won = (c.achievements ?? []).map((id) => ACHIEVEMENTS_BY_ID[id]).filter(Boolean);
   const bigSize = (c.big?.length ?? 1) > 3 ? 44 : (c.big?.length ?? 1) > 2 ? 64 : 92;
 
   return (
@@ -86,16 +90,24 @@ function Card({ c, onDone }: { c: Celebration; onDone: () => void }) {
         style={{ width: Math.min(W - 48, 420), maxHeight: H * 0.85, backgroundColor: p.surface, borderRadius: 32, borderWidth: p.ink ? 1.5 : 0, borderColor: p.text, paddingHorizontal: 26, paddingTop: 30, paddingBottom: 22, overflow: 'hidden' }}
       >
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center' }}>
-          <Txt v="eyebrow" color={accent}>
-            {KIND_LABEL[c.kind]}
-          </Txt>
+          {won.length < 2 && (
+            <Txt v="eyebrow" color={accent}>
+              {KIND_LABEL[c.kind]}
+            </Txt>
+          )}
           <View style={{ minHeight: 152, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', marginVertical: 6 }}>
-            {!still && <Glow color={accent} />}
+            {!still && won.length < 2 && <Glow color={accent} />}
             <Animated.View style={[{ alignItems: 'center' }, popStyle]}>
               {c.kind === 'goal' || c.kind === 'streak' ? (
                 <View style={{ alignItems: 'center' }}>
                   <Miga size={116} mood="happy" still={still} />
                   <Txt style={{ fontFamily: fonts.displayBlack, fontSize: 40, lineHeight: 44, color: p.text, marginTop: -4 }}>{c.big}</Txt>
+                </View>
+              ) : won.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+                  {won.slice(0, 6).map((a) => (
+                    <Medal key={a.id} a={a} unlocked size={won.length === 1 ? 128 : 76} />
+                  ))}
                 </View>
               ) : (
                 <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: bigSize, lineHeight: bigSize * 1.15, paddingHorizontal: 10, color: accent }}>{c.big ?? '★'}</Txt>
@@ -105,18 +117,30 @@ function Card({ c, onDone }: { c: Celebration; onDone: () => void }) {
           <Txt v="display" center maxFontSizeMultiplier={1.2}>
             {c.title}
           </Txt>
-          <Txt v="body" tone="soft" center style={{ marginTop: 8, maxWidth: 280 }}>
-            {c.subtitle}
-          </Txt>
+          {!!c.subtitle && (
+            <Txt v="body" tone="soft" center style={{ marginTop: 8, maxWidth: 280 }}>
+              {c.subtitle}
+            </Txt>
+          )}
           {!!c.xp && (
             <View style={{ marginTop: 18, backgroundColor: p.goldSoft, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 }}>
               <Txt v="mono" color={p.gold} style={{ fontSize: 14 }}>
-                +{Math.round(c.xp)} XP
+                +{fmtNum(Math.round(c.xp))} XP
               </Txt>
             </View>
           )}
-          <View style={{ alignSelf: 'stretch', marginTop: 24 }}>
+          <View style={{ alignSelf: 'stretch', marginTop: 24, gap: 10 }}>
             <Cta label={tx('¡Vamos!', "Let's go!")} onPress={onDone} />
+            {won.length > 1 && (
+              <Cta
+                kind="quiet"
+                label={tx('Ver mis logros', 'See my achievements')}
+                onPress={() => {
+                  onDone();
+                  router.push('/achievements/all');
+                }}
+              />
+            )}
           </View>
         </ScrollView>
       </Animated.View>
