@@ -32,7 +32,7 @@ const copy = {
       ['Progreso que se siente.', 'XP, niveles, rachas con comodines, tres misiones diarias y 172 logros. Un pequeño empujón para esa gran historia.'],
       ['Cómodo, a tu manera.', 'Cuatro tipografías de lectura, seis temas, ajustes de tamaño y márgenes. Modo e-ink y lectura sin controles visibles.'],
       ['Siempre hay otro libro.', 'Descubre clásicos con Project Gutenberg. Descárgalos y sigue leyendo sin conexión. Comprueba sus derechos en tu país.'],
-      ['La misma página en todas partes', 'Con tu propio servidor gratuito en Cloudflare, tus libros, tu posición y tu racha te siguen del móvil a la tableta y al ordenador.']
+      ['La misma página en todas partes', 'Con tu propio servidor gratuito en Cloudflare, tus libros, tu posición y tu racha te siguen del móvil a la tablet y al ordenador.']
     ],
     galleryTitle: 'Cada página cuenta',
     gallery: [['library', 'Todos tus libros, a mano', 'Busca por título o autor y retoma tus lecturas pendientes.'], ['stats', 'Mira cómo crece tu hábito', 'Páginas por día, tiempo de lectura y tus horas favoritas.'], ['trophies', 'Celebra cada paso', 'Rachas, niveles, logros y un reto anual a tu medida.'], ['reader', 'Lee como más te guste', 'Elige la letra, el tema y los márgenes.'], ['stats-details', 'Tus sesiones, al detalle', 'Consulta la duración de tus sesiones y tus horas de lectura.'], ['trophies-details', 'Tus logros, uno a uno', 'Descubre qué has conseguido y qué te queda por desbloquear.']],
@@ -110,7 +110,7 @@ function render(lang, isRoot = false) {
   const button = `<a class="button" href="${download}">${down}${c.primary}</a>`;
   const video = {
     title: lang === 'es' ? 'Descubre Ávido' : 'Discover Ávido',
-    text: lang === 'es' ? 'Alguien gana dinero cada vez que no puedes soltar el móvil. Ávido usa esos mismos trucos para que vuelvas a tu libro: rachas, misiones y 172 logros. Lee en el móvil y sigue en la tableta con tu propio servidor. Sin anuncios, sin cuenta y de código abierto.' : 'Somebody gets paid every time you can’t put your phone down. Ávido uses those same tricks to bring you back to your book: streaks, quests and 172 achievements. Read on your phone and carry on with your tablet using your own server. No ads, no account, and open source.',
+    text: lang === 'es' ? 'Alguien gana dinero cada vez que no puedes soltar el móvil. Ávido usa esos mismos trucos para que vuelvas a tu libro: rachas, misiones y 172 logros. Lee en el móvil y sigue en la tablet con tu propio servidor. Sin anuncios, sin cuenta y de código abierto.' : 'Somebody gets paid every time you can’t put your phone down. Ávido uses those same tricks to bring you back to your book: streaks, quests and 172 achievements. Read on your phone and carry on with your tablet using your own server. No ads, no account, and open source.',
     credits: lang === 'es' ? 'Voz, música y créditos' : 'Voice, music and credits',
     fallback: lang === 'es' ? 'Descargar el vídeo' : 'Download the video',
   };
