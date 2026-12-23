@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
 import { Cta, Sheet, Tap, Txt } from '@/components/kit';
+import { panelTheme, SidePanel } from '@/components/reader/side-panel';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { plural, tx } from '@/i18n';
 import { searchBookContent } from '@/lib/reader-helpers';
@@ -29,14 +30,22 @@ type Props = {
   onPickBookmark?: (b: Bookmark) => void;
   onDeleteBookmark?: (id: string) => void;
   onPickSearch?: (chapter: number, block: number) => void;
+  /** Shown next to the text instead of over it. The tab then belongs to the screen. */
+  docked?: boolean;
+  onTab?: (tab: NavTab) => void;
 };
 
-export function TocSheet({
+export function TocSheet({ theme: pageTheme, ...rest }: Props) {
+  return <Navigation {...rest} theme={rest.docked ? panelTheme(pageTheme) : pageTheme} pageTheme={pageTheme} />;
+}
+
+function Navigation({
   open,
   onClose,
   chapters,
   current,
   theme,
+  pageTheme,
   onPick,
   initialTab = 'toc',
   content = null,
@@ -47,16 +56,20 @@ export function TocSheet({
   onPickBookmark,
   onDeleteBookmark,
   onPickSearch,
-}: Props) {
+  docked = false,
+  onTab,
+}: Props & { pageTheme: ReaderTheme }) {
   const listRef = useRef<FlatList<Chapter>>(null);
-  const [tab, setTab] = useState<NavTab>(isPdf ? 'bookmarks' : initialTab);
+  const [ownTab, setOwnTab] = useState<NavTab>(isPdf ? 'bookmarks' : initialTab);
+  const tab = docked ? (isPdf ? 'bookmarks' : initialTab) : ownTab;
+  const setTab = docked && onTab ? onTab : setOwnTab;
   const [wasOpen, setWasOpen] = useState(open);
   const [rawQuery, setRawQuery] = useState('');
   const [query, setQuery] = useState('');
 
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setTab(isPdf ? 'bookmarks' : initialTab);
+    if (open) setOwnTab(isPdf ? 'bookmarks' : initialTab);
   }
 
   useEffect(() => {
@@ -91,8 +104,7 @@ export function TocSheet({
         { id: 'search', label: tx('Buscar', 'Search') },
       ];
 
-  return (
-    <Sheet open={open} onClose={onClose} bg={theme.bg} fg={theme.muted} scrim="rgba(0,0,0,0.42)" scroll={false} maxHeight="78%">
+  const body = (
       <View style={{ width: '100%', flex: 1, minHeight: tab === 'toc' ? 280 : 340 }}>
         {tabs.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, marginBottom: 14, padding: 4, borderRadius: 14, backgroundColor: theme.surface ?? theme.line }}>
@@ -124,7 +136,7 @@ export function TocSheet({
               );
             })}
           </View>
-        ) : (
+        ) : docked ? null : (
           <Txt v="eyebrow" color={theme.muted} style={{ marginTop: 8, marginBottom: 12 }}>
             {tx('Marcadores', 'Bookmarks')}
           </Txt>
@@ -135,7 +147,7 @@ export function TocSheet({
             ref={listRef}
             data={chapters}
             keyExtractor={(_, i) => String(i)}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator={docked}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: 16 }}
             onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -207,7 +219,7 @@ export function TocSheet({
             <FlatList
               data={sortedBookmarks}
               keyExtractor={(b) => b.id}
-              showsVerticalScrollIndicator={false}
+              showsVerticalScrollIndicator={docked}
               style={{ flex: 1 }}
               contentContainerStyle={{ paddingBottom: 16, gap: 6 }}
               renderItem={({ item: bm }) => {
@@ -272,6 +284,7 @@ export function TocSheet({
               </InputSlot>
               <InputField
                 testID="reader-search-input"
+                autoFocus={docked}
                 value={rawQuery}
                 onChangeText={setRawQuery}
                 placeholder={tx('Buscar en el libro', 'Search in book')}
@@ -314,7 +327,7 @@ export function TocSheet({
                 <FlatList
                   data={hits}
                   keyExtractor={(item, idx) => `${item.chapter}-${item.block}-${idx}`}
-                  showsVerticalScrollIndicator={false}
+                  showsVerticalScrollIndicator={docked}
                   style={{ flex: 1 }}
                   contentContainerStyle={{ paddingBottom: 16, gap: 6 }}
                   keyboardShouldPersistTaps="handled"
@@ -354,6 +367,12 @@ export function TocSheet({
           </View>
         )}
       </View>
+  );
+
+  if (docked) return open ? <SidePanel testID="reader-nav-panel" title={isPdf ? tx('Marcadores', 'Bookmarks') : tx('Contenido', 'Contents')} theme={pageTheme} side="left" onClose={onClose}>{body}</SidePanel> : null;
+  return (
+    <Sheet open={open} onClose={onClose} bg={theme.bg} fg={theme.muted} scrim="rgba(0,0,0,0.42)" scroll={false} maxHeight="78%">
+      {body}
     </Sheet>
   );
 }

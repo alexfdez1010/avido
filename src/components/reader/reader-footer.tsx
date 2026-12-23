@@ -73,10 +73,13 @@ function slotText(slot: FooterSlot, v: FooterInput, clock: string): string | nul
   }
 }
 
-export function ReaderFooter({ prefs, input, theme, margin, bottomInset }: { prefs: FooterPrefs; input: FooterInput; theme: ReaderTheme; margin: number; bottomInset: number }) {
+export function useFooterTexts(prefs: FooterPrefs, input: FooterInput) {
   const clock = useClock(prefs.left === 'clock' || prefs.right === 'clock');
-  const left = slotText(prefs.left, input, clock);
-  const right = slotText(prefs.right, input, clock);
+  return { left: slotText(prefs.left, input, clock), right: slotText(prefs.right, input, clock) };
+}
+
+export function ReaderFooter({ prefs, input, theme, margin, bottomInset }: { prefs: FooterPrefs; input: FooterInput; theme: ReaderTheme; margin: number; bottomInset: number }) {
+  const { left, right } = useFooterTexts(prefs, input);
   if (!left && !right && !prefs.bar) return null;
   return (
     <View testID="reader-footer" pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 8, paddingBottom: Math.max(bottomInset, 8), backgroundColor: theme.bg }}>

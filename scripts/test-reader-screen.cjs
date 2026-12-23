@@ -6,12 +6,13 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 // Exercise screen callbacks and rendered props without starting a native runtime.
-async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5', platform = 'android', location } = {}) {
+async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5', platform = 'android', location, desktop = false } = {}) {
   let cursor = 0;
   let backs = 0;
   let flushes = 0;
   let backHandler;
   let volumeHandler;
+  let command;
   const hooks = [];
   const effects = [];
   const timeouts = new Map();
@@ -32,6 +33,8 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     pinchZoom: true,
     edgeDimmer: true,
     dimmer: 0,
+    spread: true,
+    measure: 'normal',
     footer: { left: pure ? 'none' : 'percent', right: 'none', bar: !pure },
   };
   const content = { totalChars: 3000, chapters: [{ title: 'First chapter', chars: 3000, blocks: [{ k: 'p', c: 1500, s: [{ t: 'First words' }] }, { k: 'p', c: 1500, s: [{ t: 'Last words' }] }] }] };
@@ -86,7 +89,10 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/components/server/book-gate': { BookGate: 'BookGate' },
     '@/components/server/elsewhere-pill': { ElsewherePill: 'ElsewherePill' },
     '@/platform/go-back': { goBack: () => backs++ },
-    '@/platform/layout': { COLUMN: undefined },
+    '@/platform/layout': { MEASURES: { normal: 680 }, NARROW_COLUMN: undefined, READING_WIDTH: 680 },
+    '@/platform/desktop': { useDesktop: () => desktop },
+    '@/platform/reader-input': { useFullscreen: () => ({ available: true, full: false, near: false, toggle() {} }), usePageWheel() {}, useReaderShortcuts: (enabled, run) => { command = enabled ? run : undefined; } },
+    '@/components/reader/desktop-bars': { DesktopTopBar: 'DesktopTopBar', DesktopBottomBar: 'DesktopBottomBar', PageArrows: 'PageArrows', TURN_SPACE: 72 },
     '@/hooks/use-reading-tracker': { useReadingTracker: (_id, enabled) => { enabledStates.push(enabled); return tracker; } },
     '@/lib/content': { loadContent: () => loadError ? Promise.reject(new Error('Unreadable file')) : Promise.resolve(content) },
     '@/lib/daily-goals': { dailyGoalForDate: (s) => s.dailyGoalMin },
@@ -128,7 +134,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   render();
   const reveal = () => { if (format === 'pdf') one('PdfReader').onTap(); else if (layout === 'paged') one('PagedView').onToggle(); else one('GestureDetector').gesture.tap({ x: 100 }); render(); };
   const setVolumeKeys = (enabled) => { prefs.volumeKeys = enabled; render(); };
-  return { render, all, one, byId, reveal, tracker, enabledStates, setVolumeKeys, volumeHandler: () => volumeHandler, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
+  return { render, all, one, byId, reveal, tracker, enabledStates, setVolumeKeys, volumeHandler: () => volumeHandler, command: (name) => { command(name); render(); }, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
 }
 
 for (const layout of ['scroll', 'paged']) test(`pure ${layout} preserves book words and hides generated reader UI`, async () => {
@@ -270,6 +276,36 @@ test('unreadable content leaves accounting paused and permits Android back', asy
   assert.equal(app.all('FlashList').length, 0);
   assert.equal(app.one('NavigationBar').hidden, false);
   assert.equal(app.back(), true);
+  assert.equal(app.backs(), 1);
+});
+
+test('a computer keeps the bars on screen and its panels do not interrupt reading', async () => {
+  const app = await setup({ pure: false, layout: 'paged', platform: 'web', desktop: true });
+  assert.equal(app.all('ReaderFooter').length, 0);
+  assert.equal(app.all('DesktopBottomBar').length, 1);
+  assert.equal(app.one('PagedView').columns, 1);
+  assert.equal(app.one('PagedView').swipeEnabled, false, 'dragging selects text');
+  const area = app.all('View').find((node) => node.props.testID === 'reader-area');
+  area.props.onLayout({ nativeEvent: { layout: { width: 1300 } } });
+  app.render();
+  assert.equal(app.one('PagedView').columns, 2);
+
+  app.one('DesktopTopBar').onSettings();
+  app.render();
+  assert.equal(app.one('ReaderSettingsSheet').open, true);
+  assert.equal(app.one('ReaderSettingsSheet').docked, true);
+  assert.equal(app.enabledStates.at(-1), true);
+  assert.equal(typeof app.volumeHandler(), 'function');
+  app.command('contents');
+  assert.equal(app.one('ReaderSettingsSheet').open, false);
+  assert.equal(app.one('TocSheet').open, true);
+  app.command('search');
+  assert.equal(app.one('TocSheet').initialTab, 'search');
+  app.command('close');
+  assert.equal(app.one('TocSheet').open, false);
+  app.command('bookmark');
+  assert.equal(app.book().bookmarks.length, 1);
+  app.one('DesktopTopBar').onClose();
   assert.equal(app.backs(), 1);
 });
 

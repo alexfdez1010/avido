@@ -19,6 +19,8 @@ export function PdfReader({
   onLoad: (total: number) => void;
   onTap: () => void;
   onError: (e: string) => void;
+  /** Only on web, where a mouse cannot pinch. */
+  zoomRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
 }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>

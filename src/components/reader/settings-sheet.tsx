@@ -5,6 +5,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { FOOTER_SLOTS, ReaderFooter } from '@/components/reader/reader-footer';
+import { SidePanel } from '@/components/reader/side-panel';
 import { Switch } from '@/components/ui/switch';
 import { LOCALE, tx } from '@/i18n';
 import { DIMMER_MAX, clampDimmer, clampFontSize } from '@/lib/reader-helpers';
@@ -15,6 +16,7 @@ import {
   footerEmpty,
   useSettings,
   type FooterSlot,
+  type Measure,
   type PageTurnStyle,
   type ReaderLayout,
   type TapZoneMode,
@@ -218,7 +220,40 @@ const TAP_ZONE_HINT: Record<TapZoneMode, string> = {
   swipeOnly: tx('Solo deslizar para pasar página, tocar abre el menú', 'Swipe only to turn pages, tap opens menu'),
 };
 
-export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { open: boolean; onClose: () => void; fixedLayout?: boolean }) {
+const SHORTCUTS: [string, string][] = [
+  ['←  →', tx('Pasar página', 'Turn page')],
+  ['T', tx('Índice', 'Contents')],
+  ['/', tx('Buscar', 'Search')],
+  ['B', tx('Marcador', 'Bookmark')],
+  ['S', tx('Ajustes', 'Settings')],
+  ['F', tx('Pantalla completa', 'Full screen')],
+  ['Esc', tx('Cerrar panel', 'Close panel')],
+];
+
+function Shortcuts({ fg, muted, line, fixedLayout }: { fg: string; muted: string; line: string; fixedLayout: boolean }) {
+  const rows: [string, string][] = [...SHORTCUTS, ['+  −', fixedLayout ? 'Zoom' : tx('Tamaño de letra', 'Text size')]];
+  return (
+    <View style={{ marginTop: 24, gap: 8 }}>
+      <Txt v="eyebrow" color={muted} style={{ marginBottom: 4 }}>
+        {tx('Atajos de teclado', 'Keyboard shortcuts')}
+      </Txt>
+      {rows.filter(([keys]) => !fixedLayout || keys !== '/').map(([keys, label]) => (
+        <View key={keys} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Txt v="label" color={fg} style={{ fontSize: 14 }}>
+            {label}
+          </Txt>
+          <View style={{ minWidth: 30, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: line, alignItems: 'center' }}>
+            <Txt v="mono" color={fg} style={{ fontSize: 12 }}>
+              {keys}
+            </Txt>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function ReaderSettingsSheet({ open, onClose, fixedLayout = false, docked = false }: { open: boolean; onClose: () => void; fixedLayout?: boolean; /** Shown next to the text instead of over it. */ docked?: boolean }) {
   const r = useSettings((s) => s.reader);
   const eink = useSettings((s) => s.eink);
   const setReader = useSettings((s) => s.setReader);
@@ -228,8 +263,7 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
   const defaultFooter = fixedLayout ? { ...DEFAULT_FOOTER, left: 'pages' as const } : DEFAULT_FOOTER;
   const scrim = t.statusBar === 'dark' ? 'rgba(0,0,0,0.08)' : 'rgba(0,0,0,0.22)';
 
-  return (
-    <Sheet open={open} onClose={onClose} bg={t.bg} fg={t.muted} scrim={scrim} maxHeight="58%" scroll>
+  const body = (
       <View style={{ width: '100%', paddingTop: 4 }}>
         {!fixedLayout && (
           <>
@@ -291,7 +325,7 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
             const th = readerThemes[id];
             const on = id === r.theme;
             return (
-              <Tap testID={`reader-theme-${id}`} key={id} onPress={() => setReader({ theme: id })} feedback="select" accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: '31.5%', alignItems: 'center', gap: 4 }}>
+              <Tap testID={`reader-theme-${id}`} key={id} onPress={() => setReader({ theme: id })} feedback="select" accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: docked ? '30%' : '31.5%', alignItems: 'center', gap: 4 }}>
                 <View style={{ width: '100%', minHeight: 44, paddingVertical: 8, borderRadius: 14, backgroundColor: th.bg, borderWidth: 2, borderColor: on ? th.accent : t.line, alignItems: 'center', justifyContent: 'center' }}>
                   <Txt style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: th.text }}>Aa</Txt>
                 </View>
@@ -365,52 +399,85 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
               </>
             )}
 
-            <Txt v="eyebrow" color={t.muted} style={{ marginTop: 20 }}>
-              {tx('Gestos', 'Gestures')}
-            </Txt>
-            <Txt v="caption" color={t.muted} style={{ marginTop: 8 }}>
-              {tx('Zonas táctiles', 'Tap zones')}
-            </Txt>
-            <Segmented<TapZoneMode>
-              value={r.tapZones}
-              onChange={(tapZones) => setReader({ tapZones })}
-              fg={t.text}
-              muted={t.muted}
-              line={t.line}
-              accent={t.accent}
-              options={[
-                { id: 'standard', label: tx('Clásico', 'Standard') },
-                { id: 'oneHand', label: tx('Una mano', 'One hand') },
-                { id: 'swipeOnly', label: tx('Solo deslizar', 'Swipe only') },
-              ]}
-            />
-            <Txt v="caption" color={t.muted} style={{ marginTop: 6, fontSize: 11.5 }}>
-              {TAP_ZONE_HINT[r.tapZones]}
-            </Txt>
-            <View style={{ marginTop: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+            {docked && r.layout === 'paged' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, marginTop: 6 }}>
                 <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
-                  {tx('Pellizcar para tamaño de letra', 'Pinch to resize text')}
+                  {tx('Dos páginas si caben', 'Two pages when they fit')}
                 </Txt>
-                <Switch value={r.pinchZoom} onValueChange={(pinchZoom) => setReader({ pinchZoom })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
+                <Switch testID="reader-spread" accessibilityLabel={tx('Dos páginas si caben', 'Two pages when they fit')} value={r.spread} onValueChange={(spread) => setReader({ spread })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
               </View>
-              {r.layout === 'paged' && !isEink && !(Platform.OS === 'android' && r.volumeKeys) && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-                  <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
-                    {tx('Brillo en borde izquierdo', 'Left-edge brightness drag')}
-                  </Txt>
-                  <Switch value={r.edgeDimmer} onValueChange={(edgeDimmer) => setReader({ edgeDimmer })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
+            )}
+            {docked && (
+              <>
+                <Txt v="caption" color={t.muted} style={{ marginTop: 12 }}>
+                  {tx('Ancho del texto', 'Text width')}
+                </Txt>
+                <Segmented<Measure>
+                  value={r.measure}
+                  onChange={(measure) => setReader({ measure })}
+                  fg={t.text}
+                  muted={t.muted}
+                  line={t.line}
+                  accent={t.accent}
+                  options={[
+                    { id: 'narrow', label: tx('Estrecho', 'Narrow') },
+                    { id: 'normal', label: 'Normal' },
+                    { id: 'wide', label: tx('Ancho', 'Wide') },
+                  ]}
+                />
+              </>
+            )}
+
+            {!docked && (
+              <>
+                <Txt v="eyebrow" color={t.muted} style={{ marginTop: 20 }}>
+                  {tx('Gestos', 'Gestures')}
+                </Txt>
+                <Txt v="caption" color={t.muted} style={{ marginTop: 8 }}>
+                  {tx('Zonas táctiles', 'Tap zones')}
+                </Txt>
+                <Segmented<TapZoneMode>
+                  value={r.tapZones}
+                  onChange={(tapZones) => setReader({ tapZones })}
+                  fg={t.text}
+                  muted={t.muted}
+                  line={t.line}
+                  accent={t.accent}
+                  options={[
+                    { id: 'standard', label: tx('Clásico', 'Standard') },
+                    { id: 'oneHand', label: tx('Una mano', 'One hand') },
+                    { id: 'swipeOnly', label: tx('Solo deslizar', 'Swipe only') },
+                  ]}
+                />
+                <Txt v="caption" color={t.muted} style={{ marginTop: 6, fontSize: 11.5 }}>
+                  {TAP_ZONE_HINT[r.tapZones]}
+                </Txt>
+                <View style={{ marginTop: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+                    <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
+                      {tx('Pellizcar para tamaño de letra', 'Pinch to resize text')}
+                    </Txt>
+                    <Switch value={r.pinchZoom} onValueChange={(pinchZoom) => setReader({ pinchZoom })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
+                  </View>
+                  {r.layout === 'paged' && !isEink && !(Platform.OS === 'android' && r.volumeKeys) && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+                      <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
+                        {tx('Brillo en borde izquierdo', 'Left-edge brightness drag')}
+                      </Txt>
+                      <Switch value={r.edgeDimmer} onValueChange={(edgeDimmer) => setReader({ edgeDimmer })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
+                    </View>
+                  )}
+                  {Platform.OS === 'android' && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+                      <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
+                        {tx('Pasar página con el volumen', 'Turn pages with volume keys')}
+                      </Txt>
+                      <Switch value={r.volumeKeys} onValueChange={(volumeKeys) => setReader({ volumeKeys })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
+                    </View>
+                  )}
                 </View>
-              )}
-              {Platform.OS === 'android' && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-                  <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
-                    {tx('Pasar página con el volumen', 'Turn pages with volume keys')}
-                  </Txt>
-                  <Switch value={r.volumeKeys} onValueChange={(volumeKeys) => setReader({ volumeKeys })} trackColor={{ false: t.line, true: t.accent }} thumbColor="#fff" />
-                </View>
-              )}
-            </View>
+              </>
+            )}
           </>
         )}
 
@@ -485,22 +552,24 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
                 onChange={(v) => setReader({ lineHeight: Math.round(v * 100) / 100 })}
               />
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 4 }}>
-              <Txt v="label" color={t.text}>
-                {tx('Márgenes', 'Margins')}
-              </Txt>
-              <Stepper
-                value={r.margin}
-                min={12}
-                max={48}
-                step={4}
-                display={`${r.margin} dp`}
-                label={tx('márgenes', 'margins')}
-                fg={t.text}
-                btnBg={t.line}
-                onChange={(v) => setReader({ margin: Math.round(v) })}
-              />
-            </View>
+            {!docked && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingVertical: 4 }}>
+                <Txt v="label" color={t.text}>
+                  {tx('Márgenes', 'Margins')}
+                </Txt>
+                <Stepper
+                  value={r.margin}
+                  min={12}
+                  max={48}
+                  step={4}
+                  display={`${r.margin} dp`}
+                  label={tx('márgenes', 'margins')}
+                  fg={t.text}
+                  btnBg={t.line}
+                  onChange={(v) => setReader({ margin: Math.round(v) })}
+                />
+              </View>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
               <Txt v="label" color={t.text}>
                 {tx('Sangría editorial', 'First-line indent')}
@@ -515,7 +584,14 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false }: { op
             </View>
           </View>
         )}
+        {docked && <Shortcuts fg={t.text} muted={t.muted} line={t.line} fixedLayout={fixedLayout} />}
       </View>
+  );
+
+  if (docked) return open ? <SidePanel testID="reader-settings-panel" title={tx('Ajustes de lectura', 'Reading settings')} theme={t} side="right" scroll onClose={onClose}>{body}</SidePanel> : null;
+  return (
+    <Sheet open={open} onClose={onClose} bg={t.bg} fg={t.muted} scrim={scrim} maxHeight="58%" scroll>
+      {body}
     </Sheet>
   );
 }

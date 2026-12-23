@@ -50,6 +50,14 @@ type Props<T extends PagedItem> = {
   turnRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
   canPrev: boolean;
   canNext: boolean;
+  /** Pages side by side. */
+  columns?: 1 | 2;
+  /** Room at each side of the text. */
+  sidePad?: number;
+  /** Widest that each page gets. */
+  pageWidth?: number;
+  /** Lets the mouse select text. */
+  selectable?: boolean;
 };
 
 function segmentsOf(items: PagedItem[]): [number, number][] {
@@ -113,6 +121,10 @@ export function PagedView<T extends PagedItem>({
   canPrev,
   canNext,
   turnRef,
+  columns = 1,
+  sidePad = 0,
+  pageWidth,
+  selectable = false,
 }: Props<T>) {
   const effectiveStyle: PageTurnStyle = !animate ? 'none' : turnStyle;
   const usesPeek = effectiveStyle !== 'none';
@@ -137,6 +149,8 @@ export function PagedView<T extends PagedItem>({
   const anchor = useRef<{ index: number; dy: number } | 'end' | null>(startAtEnd ? 'end' : { index: initialIndex, dy: 0 });
   const scrollRef = useRef<ScrollView>(null);
   const peekRef = useRef<ScrollView>(null);
+  const scrollRef2 = useRef<ScrollView>(null);
+  const peekRef2 = useRef<ScrollView>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pagesRef = useRef<Page[] | null>(null);
   const pageRef = useRef(0);
@@ -206,8 +220,8 @@ export function PagedView<T extends PagedItem>({
     }
     pagesRef.current = next;
     setPages(next);
-    setPage(target);
-  }, [from, to, height]);
+    setPage(target - (target % columns));
+  }, [columns, from, to, height]);
 
   const schedule = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -238,6 +252,7 @@ export function PagedView<T extends PagedItem>({
     const ps = pagesRef.current;
     if (ps && n >= 0 && n < ps.length) {
       peekRef.current?.scrollTo({ y: ps[n].start, animated: false });
+      if (ps[n + 1]) peekRef2.current?.scrollTo({ y: ps[n + 1].start, animated: false });
       setPeekPage(n);
       return true;
     }
@@ -253,27 +268,30 @@ export function PagedView<T extends PagedItem>({
     dirSV.set(0);
     setPeekAbove(false);
     requestAnimationFrame(() => {
-      showPeek(pageRef.current + 1);
+      showPeek(pageRef.current + columns);
       const q = queuedDir.current;
       if (q) {
         queuedDir.current = null;
         animatedTurnRef.current(q);
       }
     });
-  }, [dirSV, progress, showPeek]);
+  }, [columns, dirSV, progress, showPeek]);
 
   useLayoutEffect(() => {
     pageRef.current = page;
     const p = pages?.[page];
     if (!p) return;
     scrollRef.current?.scrollTo({ y: p.start, animated: false });
+    const right = columns > 1 ? pages?.[page + 1] : undefined;
+    if (right) scrollRef2.current?.scrollTo({ y: right.start, animated: false });
+    const shown = right ?? p;
     if (resetPending.current) requestAnimationFrame(() => requestAnimationFrame(reset));
-    else showPeek(page + 1);
+    else showPeek(page + columns);
     const first = indexAt(p.start);
-    const last = indexAt(Math.max(p.start, p.end - 1));
+    const last = indexAt(Math.max(shown.start, shown.end - 1));
     const mm = measures.current.get(first);
     anchor.current = { index: first, dy: p.start - (mm?.y ?? 0) };
-    onPage(first, last, seg === segments.length - 1 && page === pages.length - 1);
+    onPage(first, last, seg === segments.length - 1 && page + columns >= pages.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pages]);
 
@@ -282,7 +300,7 @@ export function PagedView<T extends PagedItem>({
       const ps = pagesRef.current;
       if (!ps) return;
       onTurn?.();
-      const n = pageRef.current + dir;
+      const n = pageRef.current + dir * columns;
       if (n >= 0 && n < ps.length) {
         setPage(n);
         return;
@@ -295,13 +313,13 @@ export function PagedView<T extends PagedItem>({
       anchor.current = dir > 0 ? { index: segments[ns][0], dy: 0 } : 'end';
       setSeg(ns);
     },
-    [onEdge, onTurn, seg, segments]
+    [columns, onEdge, onTurn, seg, segments]
   );
 
   const prepare = useCallback(
     (dir: 1 | -1) => {
       const ps = pagesRef.current;
-      const n = pageRef.current + dir;
+      const n = pageRef.current + dir * columns;
       const inside = !!ps && n >= 0 && n < ps.length;
       const more = dir > 0 ? seg < segments.length - 1 || canNext : seg > 0 || canPrev;
       if (!ps || (!inside && !more)) {
@@ -314,7 +332,7 @@ export function PagedView<T extends PagedItem>({
       setPeekAbove(dir < 0);
       return true;
     },
-    [canNext, canPrev, dirSV, onTurn, peekPage, progress, seg, segments.length, showPeek]
+    [canNext, canPrev, columns, dirSV, onTurn, peekPage, progress, seg, segments.length, showPeek]
   );
 
   const finish = useCallback(
@@ -329,8 +347,8 @@ export function PagedView<T extends PagedItem>({
   const cancel = useCallback(() => {
     dirSV.set(0);
     setPeekAbove(false);
-    showPeek(pageRef.current + 1);
-  }, [dirSV, showPeek]);
+    showPeek(pageRef.current + columns);
+  }, [columns, dirSV, showPeek]);
 
   const edgeFeedback = useCallback(() => {
     haptic('light');
@@ -591,11 +609,6 @@ export function PagedView<T extends PagedItem>({
     opacity: styleSV.get() === 0 && dirSV.get() === -1 ? Math.min(1, (1 - progress.get()) * 6) * (0.4 + progress.get() * 0.6) : 0,
   }));
 
-  const current = pages?.[page];
-  const mask = current ? Math.max(0, current.end - current.start) : 0;
-  const peekP = peekPage !== null ? pages?.[peekPage] : undefined;
-  const peekMask = peekP ? Math.max(0, peekP.end - peekP.start) : 0;
-
   const onItemLayout = useCallback(
     (idx: number, y: number, h: number, node?: HTMLElement) => {
       const prev = measures.current.get(idx);
@@ -617,7 +630,7 @@ export function PagedView<T extends PagedItem>({
   const copies: React.ReactElement[] = [];
   for (let i = from; i < to; i++) {
     children.push(<Measured key={items[i].key} index={i} item={items[i]} renderItem={renderItem} onItemLayout={onItemLayout} onItemLines={onItemLines} />);
-    if (usesPeek)
+    if (usesPeek || columns > 1)
       copies.push(
         <View key={items[i].key} collapsable={false}>
           {renderItem(items[i], i, noLines)}
@@ -633,14 +646,26 @@ export function PagedView<T extends PagedItem>({
   );
   const dim = (style: object) => <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, style]} />;
 
+  // What does not belong to the page is covered, because lines are never cut to fit.
+  const cover = (n: number | null) => {
+    const p = n === null ? undefined : pages?.[n];
+    const end = p ? Math.max(0, p.end - p.start) : 0;
+    return end < height ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: end, bottom: 0, backgroundColor: bg }} /> : null;
+  };
+  const sheet = { seg, tail: height + 2 };
+  const spread = { flex: 1, flexDirection: 'row' as const, width: '100%' as const, alignSelf: 'center' as const, paddingHorizontal: sidePad, ...(pageWidth ? { maxWidth: pageWidth * columns + sidePad * 2 } : null) };
+
   const peekLayer = usesPeek ? (
-    <Animated.View key="peek" pointerEvents="none" style={[layer, { zIndex: peekAbove ? 2 : 0 }, peekStyle]}>
-      <View style={{ flex: 1, overflow: 'hidden' }}>
-        <ScrollView key={`${seg}`} ref={peekRef} scrollEnabled={false} showsVerticalScrollIndicator={false} style={{ opacity: peekP ? 1 : 0 }}>
+    <Animated.View key="peek" pointerEvents="none" aria-hidden style={[layer, { zIndex: peekAbove ? 2 : 0 }, peekStyle]}>
+      <View style={spread}>
+        <Pane {...sheet} scroller={peekRef} visible={peekPage !== null && !!pages?.[peekPage]} cover={cover(peekPage)}>
           {copies}
-          <View style={{ height: height + 2 }} />
-        </ScrollView>
-        {peekMask < height && <View style={{ position: 'absolute', left: 0, right: 0, top: peekP ? peekMask : 0, bottom: 0, backgroundColor: bg }} />}
+        </Pane>
+        {columns > 1 && (
+          <Pane {...sheet} scroller={peekRef2} visible={peekPage !== null && !!pages?.[peekPage + 1]} cover={cover(peekPage === null ? null : peekPage + 1)}>
+            {copies}
+          </Pane>
+        )}
       </View>
       {dim(peekDim)}
       {shadow(peekShadow)}
@@ -648,22 +673,38 @@ export function PagedView<T extends PagedItem>({
   ) : null;
 
   return (
-    <GestureDetector gesture={gesture}>
+    <GestureDetector gesture={gesture} userSelect={selectable ? 'text' : 'none'}>
       <View testID="reader-pages" style={{ flex: 1, overflow: 'hidden', backgroundColor: bg }} onLayout={onFrame}>
         {peekLayer}
         <Animated.View style={[layer, { zIndex: 1 }, currentStyle]}>
-          <View style={{ flex: 1, overflow: 'hidden' }} onLayout={onWindow}>
-            <ScrollView key={`${seg}`} ref={scrollRef} scrollEnabled={false} showsVerticalScrollIndicator={false} style={{ opacity: pages ? 1 : 0 }}>
+          <View style={spread}>
+            <Pane {...sheet} scroller={scrollRef} visible={!!pages} cover={cover(page)} onLayout={onWindow}>
               {children}
-              <View style={{ height: height + 2 }} />
-            </ScrollView>
-            {pages && mask < height && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: mask, bottom: 0, backgroundColor: bg }} />}
+            </Pane>
+            {columns > 1 && (
+              <Pane {...sheet} scroller={scrollRef2} visible={!!pages?.[page + 1]} cover={cover(page + 1)}>
+                {copies}
+              </Pane>
+            )}
           </View>
           {dim(currentDim)}
           {shadow(currentShadow)}
         </Animated.View>
       </View>
     </GestureDetector>
+  );
+}
+
+/** One page: the whole segment, scrolled to where the page starts. */
+function Pane({ scroller, seg, tail, visible, cover, onLayout, children }: { scroller: React.RefObject<ScrollView | null>; seg: number; tail: number; visible: boolean; cover: React.ReactNode; onLayout?: (e: LayoutChangeEvent) => void; children: React.ReactNode }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} onLayout={onLayout}>
+      <ScrollView key={seg} ref={scroller} scrollEnabled={false} showsVerticalScrollIndicator={false} style={{ opacity: visible ? 1 : 0 }}>
+        {children}
+        <View style={{ height: tail }} />
+      </ScrollView>
+      {visible ? cover : null}
+    </View>
   );
 }
 

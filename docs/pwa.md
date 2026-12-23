@@ -39,6 +39,12 @@ the hosting files and writes the service worker with the list of files of that b
   screens in two columns, more covers per row and sheets as centred windows. `useDesktop` in
   `src/platform/desktop.web.ts` turns it on from 1024 px when the main pointer is a mouse or
   trackpad, so tablets held sideways keep the touch layout. It is always off on native.
+- **The reader on computers** keeps its bars on screen (`desktop-bars.tsx`) and opens contents, search
+  and settings in panels next to the text (`side-panel.tsx`), so reading time keeps counting. With
+  pages, a window with room shows two at a time. Text can be selected, and a click does nothing else.
+  `src/platform/reader-input.web.ts` has the wheel, full screen and the keys: `T` contents, `/` or
+  `Ctrl+F` search, `B` bookmark, `S` settings, `F` full screen, `+` and `-` text size or zoom, `Esc`
+  closes the panel. Arrows, space and page keys turn pages from `modules/volume-keys`.
 
 ## Hosting
 

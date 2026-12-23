@@ -24,8 +24,13 @@ export type ReaderPrefs = {
   edgeDimmer: boolean;
   dimmer: number;
   footer: ReaderFooter;
+  /** Two pages side by side when the window has room. Only on a computer. */
+  spread: boolean;
+  /** Longest line of text. Only on a computer: elsewhere the screen decides. */
+  measure: Measure;
 };
 
+export type Measure = 'narrow' | 'normal' | 'wide';
 export type ReaderLayout = 'scroll' | 'paged';
 export type TapZoneMode = 'standard' | 'oneHand' | 'swipeOnly';
 export type PageTurnStyle = 'slide' | 'fade' | 'none';
@@ -109,6 +114,8 @@ export const useSettings = create<SettingsState>()(
         edgeDimmer: true,
         dimmer: 0,
         footer: DEFAULT_FOOTER,
+        spread: true,
+        measure: 'normal',
       },
       set: (patch) => set(patch),
       setReader: (patch) => set((s) => ({ reader: { ...s.reader, ...patch } })),
@@ -133,6 +140,8 @@ export const useSettings = create<SettingsState>()(
             edgeDimmer: typeof p.reader?.edgeDimmer === 'boolean' ? p.reader.edgeDimmer : current.reader.edgeDimmer,
             dimmer: typeof p.reader?.dimmer === 'number' && Number.isFinite(p.reader.dimmer) ? Math.min(0.68, Math.max(0, Math.round(p.reader.dimmer * 100) / 100)) : 0,
             indent: typeof p.reader?.indent === 'boolean' ? p.reader.indent : false,
+            spread: typeof p.reader?.spread === 'boolean' ? p.reader.spread : true,
+            measure: p.reader?.measure && ['narrow', 'normal', 'wide'].includes(p.reader.measure) ? p.reader.measure : 'normal',
             footer: { ...current.reader.footer, ...p.reader?.footer },
           } };
       },

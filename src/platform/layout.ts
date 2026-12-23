@@ -11,6 +11,8 @@ export const SIDEBAR_WIDTH = 224;
 export const WIDE = 700;
 /** Lines of text longer than this are tiring to read. */
 export const READING_WIDTH = 680;
+/** Widths that a computer offers instead. */
+export const MEASURES = { narrow: 560, normal: READING_WIDTH, wide: 840 } as const;
 
 const column = (maxWidth: number): ViewStyle | undefined => (Platform.OS === 'web' ? { width: '100%', maxWidth, alignSelf: 'center' } : undefined);
 

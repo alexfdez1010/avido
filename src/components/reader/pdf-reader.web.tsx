@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { tx } from '@/i18n';
 import type { Book } from '@/lib/types';
+import { useDesktop } from '@/platform/desktop';
 import type { ReaderTheme } from '@/theme/palette';
 
 import { openPdf } from './pdf-engine.web';
@@ -223,6 +224,7 @@ export function PdfReader({
   onLoad,
   onTap,
   onError,
+  zoomRef,
 }: {
   book: Book;
   theme: ReaderTheme;
@@ -230,7 +232,9 @@ export function PdfReader({
   onLoad: (total: number) => void;
   onTap: () => void;
   onError: (e: string) => void;
+  zoomRef?: React.RefObject<((dir: 1 | -1) => void) | null>;
 }) {
+  const desktop = useDesktop();
   const host = useRef<HTMLDivElement>(null);
   const pages = useRef<PdfPages | null>(null);
   const page = book.pdfPage ?? 1;
@@ -276,6 +280,17 @@ export function PdfReader({
   useEffect(() => {
     pages.current?.goTo(page);
   }, [page]);
+
+  useEffect(() => {
+    if (!zoomRef) return;
+    zoomRef.current = (dir) => {
+      const rect = host.current?.getBoundingClientRect();
+      if (rect) pages.current?.setZoom(pages.current.getZoom() * (dir > 0 ? 1.25 : 0.8), rect.left + rect.width / 2, rect.top + rect.height / 2);
+    };
+    return () => {
+      zoomRef.current = null;
+    };
+  }, [zoomRef]);
 
   useEffect(() => {
     const node = host.current;
@@ -359,7 +374,7 @@ export function PdfReader({
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <div ref={host} data-testid="reader-pdf" style={{ position: 'absolute', inset: 0, overflow: 'auto', background: theme.bg, touchAction: 'pan-x pan-y', scrollbarWidth: 'none' }} />
+      <div ref={host} data-testid="reader-pdf" style={{ position: 'absolute', inset: 0, overflow: 'auto', background: theme.bg, touchAction: 'pan-x pan-y', scrollbarWidth: desktop ? 'thin' : 'none' }} />
     </View>
   );
 }

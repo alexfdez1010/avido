@@ -13,10 +13,10 @@ import { MeasuredText as Text } from './measured-text';
 export type TextLine = { y: number; height: number };
 export type OnLines = (offset: number, lines: TextLine[]) => void;
 
-export type BlockStyle = { font: ReadingFont; size: number; lineHeight: number; margin: number; justify: boolean; indent: boolean; theme: ReaderTheme };
+export type BlockStyle = { font: ReadingFont; size: number; lineHeight: number; margin: number; justify: boolean; indent: boolean; theme: ReaderTheme; /** Widest that the column of text gets. */ measure?: number };
 
 const codeBg = (t: ReaderTheme) => (t.id === 'eink' ? 'transparent' : `${t.line}B3`);
-const MEASURE_STYLE = { width: '100%' as const, maxWidth: READING_WIDTH, alignSelf: 'center' as const };
+const measureStyle = (st: BlockStyle) => ({ width: '100%' as const, maxWidth: st.measure ?? READING_WIDTH, alignSelf: 'center' as const });
 
 function Spans({ block, st, base }: { block: Block; st: BlockStyle; base: string }) {
   return (
@@ -40,7 +40,7 @@ function Code({ block, st }: { block: Block; st: BlockStyle }) {
   const t = st.theme;
   const size = Math.max(11, Math.round(st.size * 0.8));
   return (
-    <View style={[MEASURE_STYLE, { paddingHorizontal: st.margin, marginTop: 6, marginBottom: Math.round(st.size * st.lineHeight * 0.75) }]}>
+    <View style={[measureStyle(st), { paddingHorizontal: st.margin, marginTop: 6, marginBottom: Math.round(st.size * st.lineHeight * 0.75) }]}>
       <View style={{ backgroundColor: codeBg(t), borderRadius: 8, borderWidth: t.id === 'eink' ? 1 : 0, borderColor: t.line, overflow: 'hidden' }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }}>
           <Text style={{ color: t.text, fontFamily: fonts.mono, fontSize: size, lineHeight: Math.round(size * 1.6), textAlign: 'left' }}>
@@ -60,9 +60,9 @@ function Img({ src, st }: { src: string; st: BlockStyle }) {
   const { width } = useWindowDimensions();
   const uri = useFileUrl(src);
   const [ratio, setRatio] = useState(1.4);
-  const w = Math.min(width, READING_WIDTH) - st.margin * 2;
+  const w = Math.min(width, st.measure ?? READING_WIDTH) - st.margin * 2;
   return (
-    <View style={[MEASURE_STYLE, { alignItems: 'center', marginVertical: 18 }]}>
+    <View style={[measureStyle(st), { alignItems: 'center', marginVertical: 18 }]}>
       <Image
         source={{ uri }}
         style={{ width: w, height: Math.min(w * ratio, 620), borderRadius: 4 }}
@@ -77,7 +77,7 @@ export const BlockView = memo(function BlockView({ block, st, first, onLines }: 
   const lines = (offset: number) => (onLines ? { onTextLayout: (e: { nativeEvent: { lines: TextLine[] } }) => onLines(offset, e.nativeEvent.lines) } : undefined);
   const t = st.theme;
   const lh = Math.round(st.size * st.lineHeight);
-  const pad = [MEASURE_STYLE, { paddingHorizontal: st.margin }];
+  const pad = [measureStyle(st), { paddingHorizontal: st.margin }];
   const hyphen = st.justify ? 'normal' : 'none';
   switch (block.k) {
     case 'img':
