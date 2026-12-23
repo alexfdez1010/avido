@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_HEIGHT, Tap, Txt } from '@/components/kit';
 import { usePalette } from '@/hooks/use-palette';
+import { COLUMN } from '@/platform/layout';
 import { useSettings } from '@/store/settings';
 import { tx } from '@/i18n';
 import { fonts } from '@/theme/fonts';
@@ -29,7 +30,7 @@ function TabBar({ state, navigation }: TabBarProps) {
         backgroundColor: p.surface,
       }}
     >
-      <View style={{ flexDirection: 'row', height: TAB_BAR_HEIGHT, paddingHorizontal: 8 }}>
+      <View style={{ ...COLUMN, flexDirection: 'row', height: TAB_BAR_HEIGHT, paddingHorizontal: 8 }}>
         {state.routes.map((route, i) => {
           const focused = state.index === i;
           const name = route.name as keyof typeof ICONS;

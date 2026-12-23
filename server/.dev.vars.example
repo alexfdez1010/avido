@@ -1,0 +1,1 @@
+TOKEN_HASH=paste-the-hash-here # SHA-256 of your token, 64 characters. Never the token itself

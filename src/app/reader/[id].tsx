@@ -1,7 +1,6 @@
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useKeepAwake } from 'expo-keep-awake';
 import { NavigationBar } from 'expo-navigation-bar';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Bookmark as BookmarkIcon, ListTree, RotateCcw, Type, X } from 'lucide-react-native';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +18,8 @@ import { ReaderFooter, footerHeight, formatMinutes } from '@/components/reader/r
 import { ReaderScrubber } from '@/components/reader/reader-scrubber';
 import { ReaderSettingsSheet } from '@/components/reader/settings-sheet';
 import { TocSheet, type NavTab } from '@/components/reader/toc-sheet';
+import { BookGate } from '@/components/server/book-gate';
+import { ElsewherePill } from '@/components/server/elsewhere-pill';
 import { useReadingTracker } from '@/hooks/use-reading-tracker';
 import { tx } from '@/i18n';
 import { loadContent } from '@/lib/content';
@@ -26,9 +27,13 @@ import { dailyGoalForDate } from '@/lib/daily-goals';
 import { dayKey, formatClock } from '@/lib/dates';
 import { bookmarkExcerpt, clampDimmer, clampFontSize, findMatchingBookmark, locationForProgress, DIMMER_MAX } from '@/lib/reader-helpers';
 import { parseSessionTarget } from '@/lib/reading-plan';
+import type { Place } from '@/lib/server/merge';
 import { personalCharsPerMin } from '@/lib/stats';
 import type { Block, Book, BookContent, Bookmark } from '@/lib/types';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD } from '@/lib/types';
+import { FlashList, type FlashListRef } from '@/platform/flash-list';
+import { goBack } from '@/platform/go-back';
+import { COLUMN } from '@/platform/layout';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, footerEmpty, useSettings } from '@/store/settings';
@@ -57,7 +62,16 @@ function GoalChip({ theme }: { theme: ReaderTheme }) {
   );
 }
 
-export default function ReaderScreen() {
+export default function ReaderRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <BookGate key={id} id={id}>
+      <ReaderScreen />
+    </BookGate>
+  );
+}
+
+export function ReaderScreen() {
   useKeepAwake();
   const { id, targetMin: targetParam } = useLocalSearchParams<{ id: string; targetMin?: string }>();
   const targetMin = parseSessionTarget(targetParam);
@@ -84,6 +98,9 @@ export default function ReaderScreen() {
   const listRef = useRef<FlashListRef<Item>>(null);
   const maxRef = useRef(book?.maxProgress ?? 0);
   const [initialBlock, setInitialBlock] = useState(book?.location?.block ?? 0);
+  // Where the reader was sent. While it stays on screen the place does not change, so opening a book
+  // never moves it back to the top of the page, which differs between devices.
+  const anchor = useRef(book?.location);
   const [enterAtEnd, setEnterAtEnd] = useState(false);
   const [jumpNonce, setJumpNonce] = useState(0);
   const [jumpBack, setJumpBack] = useState<JumpBack | null>(null);
@@ -154,7 +171,7 @@ export default function ReaderScreen() {
   const leave = useCallback(() => {
     savePosition();
     tracker.flush();
-    router.back();
+    goBack();
   }, [savePosition, tracker]);
 
   useEffect(() => {
@@ -274,6 +291,14 @@ export default function ReaderScreen() {
     [addPages, content, pdfTotal, savePosition]
   );
 
+  const staysAt = useCallback((from: { chapter: number; block: number }, to: { chapter: number; block: number }) => {
+    const at = anchor.current;
+    const before = (a: typeof from, b: typeof from) => a.chapter < b.chapter || (a.chapter === b.chapter && a.block <= b.block);
+    if (at && before(from, at) && before(at, to)) return true;
+    anchor.current = undefined;
+    return false;
+  }, []);
+
   const viewHandler = useRef<(info: { viewableItems: ViewToken<Item>[] }) => void>(() => {});
   const onViewable = useCallback((info: { viewableItems: ViewToken<Item>[] }) => viewHandler.current(info), []);
   const handleViewable = ({ viewableItems }: { viewableItems: ViewToken<Item>[] }) => {
@@ -295,6 +320,7 @@ export default function ReaderScreen() {
       blockIdx = first.type === 'block' ? first.i : 0;
       const last = blocks[blocks.length - 1];
       charPos = last ? offsets[last.ch] + prefixes[last.ch][last.i] + last.block.c : offsets[c];
+      if (last && staysAt({ chapter: c, block: blockIdx }, { chapter: last.ch, block: last.i })) return;
     } else return;
     if (c !== chapter) {
       if (c > chapter && offsets[c] / content.totalChars >= maxRef.current - 0.0005) useGame.getState().chapterDone();
@@ -337,6 +363,7 @@ export default function ReaderScreen() {
         const targetProgress = opts?.progressOverride ?? Math.min(1, targetChar / Math.max(1, content.totalChars));
         record(targetProgress, { chapter: n, block: b });
       }
+      anchor.current = b > 0 && !opts?.atEnd ? { chapter: n, block: b } : undefined;
       setInitialBlock(b);
       setBlockPos(b);
       setEnterAtEnd(!!opts?.atEnd);
@@ -370,12 +397,25 @@ export default function ReaderScreen() {
     goLocation(target.chapter, target.block, { saveReturn: false, progressOverride: target.progress });
   }, [book?.format, goLocation, id, jumpBack, record, updateBook]);
 
+  const goElsewhere = useCallback(
+    (place: Place) => {
+      if (book?.format === 'pdf') {
+        setJumpBack({ chapter: 0, block: 0, pdfPage: book.pdfPage ?? 1, progress: pos, label: makeJumpLabel(0, pos) });
+        record(place.progress, undefined, place.pdfPage ?? 1);
+        updateBook(id, { pdfPage: place.pdfPage ?? 1, progress: place.progress });
+      } else if (place.location) {
+        goLocation(place.location.chapter, place.location.block, { saveReturn: true, progressOverride: place.progress });
+      }
+    },
+    [book, goLocation, id, makeJumpLabel, pos, record, updateBook]
+  );
+
   const finish = useCallback(() => {
     savePosition();
     tracker.flush();
     useGame.getState().chapterDone();
     useGame.getState().finishBook(id);
-    router.back();
+    goBack();
   }, [id, savePosition, tracker]);
 
   const toggle = useCallback(() => {
@@ -408,9 +448,12 @@ export default function ReaderScreen() {
       if (atEnd || lastItem?.type === 'foot') charPos = offsets[chapter] + ch.chars;
       else if (lastItem?.type === 'block') charPos = offsets[chapter] + prefix[lastItem.i] + lastItem.block.c;
       else charPos = offsets[chapter];
-      record(Math.min(1, charPos / Math.max(1, content.totalChars)), { chapter, block: blockIdx });
+      const stays = lastItem?.type === 'block' && staysAt({ chapter, block: blockIdx }, { chapter, block: lastItem.i });
+      if (stays && !atEnd) return;
+      // The last page of a chapter counts as read even when the book opens there.
+      record(Math.min(1, charPos / Math.max(1, content.totalChars)), stays ? anchor.current : { chapter, block: blockIdx });
     },
-    [chapter, content, items, offsets, prefix, record]
+    [chapter, content, items, offsets, prefix, record, staysAt]
   );
 
   const onPagedEdge = useCallback(
@@ -438,7 +481,8 @@ export default function ReaderScreen() {
   useLayoutEffect(() => {
     volumeHandler.current = (dir) => (paged ? pagedTurn.current?.(dir) : turnPage(dir));
   });
-  const volumeOn = volumeKeys && !!content && sheet === 'none';
+  // On web the arrows, space and page keys arrive through the same callback.
+  const volumeOn = (volumeKeys || Platform.OS === 'web') && !!content && sheet === 'none';
   useEffect(() => {
     if (!volumeOn) return;
     return captureVolumeKeys((dir) => volumeHandler.current(dir));
@@ -609,12 +653,12 @@ export default function ReaderScreen() {
 
   if (!book) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+      <View style={{ ...COLUMN, flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
         <Txt v="title" color={theme.text}>
           {tx('Libro no encontrado', 'Book not found')}
         </Txt>
         <View style={{ marginTop: 20 }}>
-          <Cta label={tx('Volver', 'Back')} onPress={() => router.back()} />
+          <Cta label={tx('Volver', 'Back')} onPress={() => goBack()} />
         </View>
       </View>
     );
@@ -670,7 +714,7 @@ export default function ReaderScreen() {
       <StatusBar style={theme.statusBar} hidden={!chrome} animated />
       <NavigationBar hidden={textOnly && !chrome && sheet === 'none' && !error && !loading} />
       {error ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+        <View style={{ ...COLUMN, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
           <Txt v="title" color={theme.text} center>
             {tx('No se pudo abrir el libro', "Couldn't open the book")}
           </Txt>
@@ -678,7 +722,7 @@ export default function ReaderScreen() {
             {error}
           </Txt>
           <View style={{ marginTop: 22 }}>
-            <Cta label={tx('Volver', 'Back')} onPress={() => router.back()} />
+            <Cta label={tx('Volver', 'Back')} onPress={() => goBack()} />
           </View>
         </View>
       ) : loading ? (
@@ -955,6 +999,10 @@ export default function ReaderScreen() {
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', zIndex: 35 }, dimmerStyle]}
         />
+      )}
+
+      {!chrome && sheet === 'none' && !error && !loading && (
+        <ElsewherePill theme={theme} progress={pos} bottom={Math.max(insets.bottom, 12) + footerHeight(prefs.footer) + 12} onGo={goElsewhere} />
       )}
 
       <LiveToast

@@ -1,20 +1,26 @@
 import { router } from 'expo-router';
-import { FolderOpen } from 'lucide-react-native';
+import { FolderOpen, FolderPlus } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Cta, Flame, Tap, Txt } from '@/components/kit';
+import { ConnectForm } from '@/components/server/connect-form';
 import { Input, InputField } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
-import { pickFolder } from '@/lib/library';
+import { pickFolder, scanLibrary } from '@/lib/library';
 import { ensurePermission, scheduleReminders } from '@/lib/notifications';
+import { SERVER_REQUIRED } from '@/lib/server';
+import { COLUMN } from '@/platform/layout';
+import { pickBookFiles } from '@/platform/pick-books';
+import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
+import { useServer } from '@/store/server';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
-import { tx } from '@/i18n';
+import { plural, tx } from '@/i18n';
 
 const GOALS = [
   { min: 10, label: tx('Tranquilo', 'Easy') },
@@ -46,7 +52,11 @@ export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const s = useSettings();
   const folder = useLibrary((st) => st.folderName);
-  const step = s.onboardStep;
+  const books = useLibrary((st) => Object.values(st.books).filter((b) => !b.missing).length);
+  const connected = useServer((st) => !!st.url);
+  const syncing = useServer((st) => st.status === 'syncing');
+  // Nothing after the welcome and the connection makes sense without a server.
+  const step = SERVER_REQUIRED && !connected ? Math.min(s.onboardStep, 1) : s.onboardStep;
   const setStep = (n: number) => s.set({ onboardStep: n });
   const [name, setName] = useState(s.name);
   const [picking, setPicking] = useState(false);
@@ -61,6 +71,20 @@ export default function Onboarding() {
     scheduleReminders();
     router.replace('/');
   };
+
+  const afterConnecting = () => {
+    const saved = useSettings.getState();
+    const known = saved.onboarded || !!saved.name || useGame.getState().totalSec > 0 || Object.values(useLibrary.getState().books).some((b) => !b.missing);
+    if (known) {
+      s.set({ onboarded: true, onboardStep: 0 });
+      scheduleReminders();
+      router.replace('/');
+    } else {
+      s.set({ onboardStep: 2 });
+    }
+  };
+
+  const hasBooks = SERVER_REQUIRED ? books > 0 : !!folder;
 
   const steps = [
     <View key="0" style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -81,6 +105,17 @@ export default function Onboarding() {
         </Txt>
       </View>
     </View>,
+    ...(SERVER_REQUIRED ? [
+      <ScrollView key="server" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 24 }}>
+        <Txt v="display" style={{ marginBottom: 12 }}>
+          {tx('Conecta tu servidor', 'Connect your server')}
+        </Txt>
+        <Txt v="body" tone="soft" style={{ marginBottom: 24 }}>
+          {tx('Aquí tu progreso y tus libros se guardan en tu propio servidor.', 'Here your progress and books are kept on your own server.')}
+        </Txt>
+        <ConnectForm onConnected={afterConnecting} />
+      </ScrollView>,
+    ] : []),
     <View key="1" style={{ flex: 1, justifyContent: 'center' }}>
       <Txt v="display">
         {tx('¿Cómo te llamamos?', 'What should we call you?')}
@@ -129,40 +164,66 @@ export default function Onboarding() {
         })}
       </View>
     </View>,
-    <View key="4" style={{ flex: 1, justifyContent: 'center' }}>
-      <Txt v="display">
-        {tx('Elige la carpeta de tus libros', 'Pick your books folder')}
-      </Txt>
-      <Txt v="body" tone="soft" style={{ marginTop: 12 }}>
-        {tx('EPUB, PDF, TXT y Markdown', 'EPUB, PDF, TXT and Markdown')}
-      </Txt>
-      <Tap
-        onPress={async () => {
-          setPicking(true);
-          const res = await pickFolder();
-          setPicking(false);
-          setPickFailed(res === 'failed');
-        }}
-        style={{ marginTop: 28, borderRadius: 24, padding: 22, flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: folder ? p.mintSoft : p.emberSoft }}
-      >
-        <FolderOpen size={28} color={folder ? p.mint : p.ember} />
-        <View style={{ flex: 1 }}>
-          <Txt v="headline">{folder ? folder : picking ? tx('Abriendo…', 'Opening…') : tx('Seleccionar carpeta', 'Select folder')}</Txt>
-        </View>
-      </Tap>
-      {pickFailed && !folder && (
-        <Txt v="caption" tone="ember" style={{ marginTop: 12 }}>
-          {tx('El selector del sistema ha fallado.', 'The system picker failed.')}
+    SERVER_REQUIRED ? (
+      <View key="4" style={{ flex: 1, justifyContent: 'center' }}>
+        <Txt v="display">
+          {tx('Añade tus libros', 'Add your books')}
         </Txt>
-      )}
-    </View>,
+        <Txt v="body" tone="soft" style={{ marginTop: 12 }}>
+          {tx('EPUB, PDF, TXT y Markdown', 'EPUB, PDF, TXT and Markdown')}
+        </Txt>
+        <Tap
+          testID="onboarding-add-books"
+          accessibilityRole="button"
+          onPress={async () => {
+            if (await pickBookFiles()) await scanLibrary();
+          }}
+          style={{ marginTop: 28, borderRadius: 24, padding: 22, flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: hasBooks ? p.mintSoft : p.emberSoft }}
+        >
+          <FolderPlus size={28} color={hasBooks ? p.mint : p.ember} />
+          <View style={{ flex: 1 }}>
+            <Txt v="headline">{tx('Añadir libros', 'Add books')}</Txt>
+            {hasBooks && <Txt v="body" tone="soft">{books} {plural(books, ['libro', 'libros'], ['book', 'books'])}</Txt>}
+          </View>
+        </Tap>
+      </View>
+    ) : (
+      <View key="4" style={{ flex: 1, justifyContent: 'center' }}>
+        <Txt v="display">
+          {tx('Elige la carpeta de tus libros', 'Pick your books folder')}
+        </Txt>
+        <Txt v="body" tone="soft" style={{ marginTop: 12 }}>
+          {tx('EPUB, PDF, TXT y Markdown', 'EPUB, PDF, TXT and Markdown')}
+        </Txt>
+        <Tap
+          onPress={async () => {
+            setPicking(true);
+            const res = await pickFolder();
+            setPicking(false);
+            setPickFailed(res === 'failed');
+          }}
+          style={{ marginTop: 28, borderRadius: 24, padding: 22, flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: folder ? p.mintSoft : p.emberSoft }}
+        >
+          <FolderOpen size={28} color={folder ? p.mint : p.ember} />
+          <View style={{ flex: 1 }}>
+            <Txt v="headline">{folder ? folder : picking ? tx('Abriendo…', 'Opening…') : tx('Seleccionar carpeta', 'Select folder')}</Txt>
+          </View>
+        </Tap>
+        {pickFailed && !folder && (
+          <Txt v="caption" tone="ember" style={{ marginTop: 12 }}>
+            {tx('El selector del sistema ha fallado.', 'The system picker failed.')}
+          </Txt>
+        )}
+      </View>
+    ),
   ];
 
   const last = step === steps.length - 1;
+  const connecting = SERVER_REQUIRED && step === 1 && (!connected || syncing);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: p.bg }}>
-      <View style={{ flex: 1, paddingTop: insets.top + 20, paddingHorizontal: 26, paddingBottom: insets.bottom + 20 }}>
+      <View style={{ ...COLUMN, flex: 1, paddingTop: insets.top + 20, paddingHorizontal: 26, paddingBottom: insets.bottom + 20 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {steps.map((_, i) => (
             <View key={i} style={{ flex: 1, height: 3, borderRadius: 3, backgroundColor: i <= step ? p.ember : p.line }} />
@@ -172,7 +233,7 @@ export default function Onboarding() {
           {steps[step]}
         </Animated.View>
         <View style={{ gap: 6, marginTop: 20 }}>
-          <Cta label={step === 0 ? tx('Empezar', 'Get started') : last ? (folder ? tx('A leer', "Let's read") : tx('Elegir más tarde', 'Choose later')) : tx('Continuar', 'Continue')} onPress={last ? done : next} kind={last && !folder ? 'quiet' : 'primary'} />
+          {!connecting && <Cta label={step === 0 ? tx('Empezar', 'Get started') : last ? (hasBooks ? tx('A leer', "Let's read") : SERVER_REQUIRED ? tx('Añadir más tarde', 'Add later') : tx('Elegir más tarde', 'Choose later')) : tx('Continuar', 'Continue')} onPress={last ? done : next} kind={last && !hasBooks ? 'quiet' : 'primary'} />}
           {step > 0 && (
             <Tap onPress={() => setStep(step - 1)} style={{ alignSelf: 'center', padding: 10 }}>
               <Txt v="label" tone="muted">

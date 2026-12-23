@@ -62,6 +62,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'com.google.android.gms.permission.AD_ID',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // Added by expo-network for functions that the app does not use.
+      'android.permission.ACCESS_WIFI_STATE',
       ...(playStore ? ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'] : []),
     ],
   },
@@ -93,9 +95,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'react-native-blob-util',
+    'expo-secure-store',
     './plugins/with-release-signing',
     './plugins/with-volume-keys',
     './plugins/with-unclipped-text',
+    './plugins/with-storage-size',
   ],
   experiments: {
     typedRoutes: true,

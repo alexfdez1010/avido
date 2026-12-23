@@ -1,10 +1,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { flushFiles } from '@/platform/ready';
 import { useLibrary } from '@/store/library';
 
 import { findAll, localName, parseXml, textOf } from './html';
 import { scanLibrary } from './library';
 import { DISCOVER_ENABLED } from './distribution';
+import { downloadGutenberg, fetchGutenberg } from './gutenberg-request';
 
 const SITE = 'https://www.gutenberg.org';
 export const GUTENBERG_HEADERS = {
@@ -37,7 +39,7 @@ function cleanTitle(raw: string): string {
 
 export async function fetchCatalog(url: string, signal?: AbortSignal): Promise<FreePage> {
   if (!DISCOVER_ENABLED) throw new Error('The external catalogue is unavailable in this edition.');
-  const res = await fetch(url, { signal, headers: { ...GUTENBERG_HEADERS, Accept: 'application/atom+xml' } });
+  const res = await fetchGutenberg(url, { signal, headers: { ...GUTENBERG_HEADERS, Accept: 'application/atom+xml' } });
   if (!res.ok) throw new Error(`Catalog request failed with ${res.status}`);
   const doc = parseXml(await res.text());
   const feed = findAll(doc, (n) => localName(n) === 'feed')[0];
@@ -82,7 +84,7 @@ export async function downloadFreeBook(book: FreeBook): Promise<string | undefin
   tmpDir.create({ idempotent: true, intermediates: true });
   const tmp = new File(tmpDir, `${book.id}.epub`);
   if (tmp.exists) tmp.delete();
-  await File.downloadFileAsync(book.epub, tmp, { headers: GUTENBERG_HEADERS });
+  await downloadGutenberg(book.epub, tmp, GUTENBERG_HEADERS);
   try {
     const name = fileNameFor(book);
     const dir = new Directory(folderUri);
@@ -90,6 +92,7 @@ export async function downloadFreeBook(book: FreeBook): Promise<string | undefin
     if (!existing) {
       const target = dir.createFile(name, 'application/epub+zip');
       target.write(await tmp.bytes());
+      await flushFiles();
     }
   } finally {
     tmp.delete();

@@ -12,6 +12,7 @@ import { ACHIEVEMENTS, achievementRatio, achievementsIn, COLLECTIONS, type Achie
 import { useAchievementContext } from '@/hooks/use-achievements';
 import { usePalette } from '@/hooks/use-palette';
 import { tx } from '@/i18n';
+import { COLUMN } from '@/platform/layout';
 import { useGame } from '@/store/game';
 import { fonts } from '@/theme/fonts';
 
@@ -114,7 +115,7 @@ export default function AchievementCollection() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
       <FlashList
         key={cols}
         data={list}

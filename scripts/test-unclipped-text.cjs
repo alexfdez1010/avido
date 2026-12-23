@@ -19,7 +19,7 @@ test('the theme gives every TextView a transparent shadow that widens its clip',
 });
 
 test('shared text components leave overflow visible', () => {
-  for (const file of ['src/components/ui/text/index.tsx', 'src/components/reader/block-view.tsx', 'src/components/kit/cta.tsx']) {
+  for (const file of ['src/components/ui/text/index.tsx', 'src/components/reader/measured-text.tsx', 'src/components/kit/cta.tsx']) {
     assert.match(read(file), /overflow: 'visible'/, file);
   }
 });

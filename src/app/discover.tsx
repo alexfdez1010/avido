@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { AlertCircle, ArrowLeft, BookOpen, Download, Search, X } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Cta, GUTTER, Tap, Txt } from '@/components/kit';
@@ -11,7 +11,10 @@ import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { catalogUrl, downloadFreeBook, fetchCatalog, fileNameFor, GUTENBERG_HEADERS, type FreeBook } from '@/lib/gutenberg';
+import { coverHeaders } from '@/lib/gutenberg-request';
 import { pickFolder } from '@/lib/library';
+import { goBack } from '@/platform/go-back';
+import { COLUMN } from '@/platform/layout';
 import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
 import { isEs, tx } from '@/i18n';
@@ -33,7 +36,7 @@ function Row({ book, status, done, onPress }: { book: FreeBook; status?: Status;
     <Tap onPress={onPress} disabled={busy} scale={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
       <View style={{ width: 52, height: 78, borderRadius: 5, overflow: 'hidden', backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' }}>
         {!coverFailed ? (
-          <Image source={{ uri: book.cover, headers: GUTENBERG_HEADERS }} style={{ width: 52, height: 78 }} contentFit="cover" transition={p.ink ? 0 : 150} onError={() => setCoverFailed(true)} />
+          <Image source={{ uri: book.cover, headers: coverHeaders(GUTENBERG_HEADERS) }} style={{ width: 52, height: 78 }} contentFit="cover" transition={p.ink ? 0 : 150} onError={() => setCoverFailed(true)} />
         ) : (
           <BookOpen size={18} color={p.faint} />
         )}
@@ -157,12 +160,14 @@ function Discover() {
   const header = (
     <View style={{ paddingTop: insets.top + 6 }}>
       <View style={{ paddingBottom: 18 }}>
-        <Tap onPress={() => router.back()} accessibilityLabel={tx('Volver', 'Back')} style={{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
+        <Tap onPress={goBack} accessibilityLabel={tx('Volver', 'Back')} style={{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
           <ArrowLeft size={22} color={p.text} />
         </Tap>
         <Txt v="display" style={{ marginTop: 4 }}>{tx('Descubrir', 'Discover')}</Txt>
         <Txt v="caption" tone="muted" style={{ marginTop: 10 }}>
-          {tx('Project Gutenberg recibe tus búsquedas, los libros solicitados y tu IP. Consulta derechos en tu país.', 'Project Gutenberg receives your searches, requested books and IP address. Check rights in your country.')}
+          {Platform.OS === 'web'
+            ? tx('Tu servidor pide los libros a Project Gutenberg, que recibe tus búsquedas. Consulta derechos en tu país.', 'Your server asks Project Gutenberg for the books, and it receives your searches. Check rights in your country.')
+            : tx('Project Gutenberg recibe tus búsquedas, los libros solicitados y tu IP. Consulta derechos en tu país.', 'Project Gutenberg receives your searches, requested books and IP address. Check rights in your country.')}
         </Txt>
         <Tap accessibilityRole="link" onPress={() => Linking.openURL('https://www.gutenberg.org/policy/privacy_policy.html').catch(() => Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), 'https://www.gutenberg.org/policy/privacy_policy.html'))} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
           <Txt v="caption" tone="ember">{tx('Privacidad de Project Gutenberg', 'Project Gutenberg privacy')}</Txt>
@@ -221,7 +226,7 @@ function Discover() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
       <FlashList
         data={loading || failed ? [] : books}
         keyExtractor={(b) => String(b.id)}

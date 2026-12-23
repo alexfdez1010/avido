@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { Bar, Card, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
@@ -17,10 +17,11 @@ import { fmtNum, plural, tx } from '@/i18n';
 import { dailyGoalForDate } from '@/lib/daily-goals';
 import { dayKey, greeting } from '@/lib/dates';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
-import { pickFolder } from '@/lib/library';
+import { pickFolder, scanLibrary } from '@/lib/library';
 import { DEFAULT_SESSION_TARGET, SESSION_TARGETS, type SessionTarget } from '@/lib/reading-plan';
 import { personalCharsPerMin } from '@/lib/stats';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD, type Book } from '@/lib/types';
+import { pickBookFiles } from '@/platform/pick-books';
 import { useGame, useStreak } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
@@ -224,6 +225,10 @@ function NowReading({ book, charsPerMin }: { book: Book; charsPerMin: number }) 
   );
 }
 
+async function addBooks() {
+  if (await pickBookFiles()) await scanLibrary();
+}
+
 function EmptyLibrary() {
   const p = usePalette();
   return (
@@ -278,9 +283,9 @@ export default function Today() {
           <SectionTitle first>{hero ? tx('Para empezar', 'Up next') : tx('Tu biblioteca', 'Your library')}</SectionTitle>
           {hero ? <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} /> : !folder ? <EmptyLibrary /> : (
             <Card>
-              <Txt v="title">{tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
+              <Txt v="title">{Platform.OS === 'web' ? tx('Aún no hay libros', 'No books yet') : tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
               <View style={{ height: 16 }} />
-              <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />
+              {Platform.OS === 'web' ? <Cta compact label={tx('Añadir libros', 'Add books')} onPress={addBooks} /> : <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />}
             </Card>
           )}
         </>

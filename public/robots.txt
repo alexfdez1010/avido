@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /$
+Allow: /es/privacy/
+Allow: /en/privacy/
+Allow: /_expo/
+Allow: /assets/
+Allow: /icons/
+Disallow: /

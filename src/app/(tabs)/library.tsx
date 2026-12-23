@@ -1,11 +1,12 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { BookOpen, Check, ChevronDown, Compass, FolderOpen, LayoutGrid, List, MoreVertical, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
+import { BookOpen, Check, ChevronDown, Compass, FolderOpen, FolderPlus, LayoutGrid, List, MoreVertical, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { Alert, RefreshControl, useWindowDimensions, View } from 'react-native';
+import { Platform, RefreshControl, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bar, Cover, Cta, GUTTER, PageHeader, Sheet, TAB_BAR_SPACE, Tap, Txt } from '@/components/kit';
+import { CloudMark } from '@/components/server/cloud-mark';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
 import { LOCALE, plural, tx } from '@/i18n';
@@ -13,11 +14,29 @@ import { formatDurationCompact } from '@/lib/dates';
 import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { deleteBook, pickFolder, scanLibrary } from '@/lib/library';
 import { clearBookCache } from '@/lib/paths';
+import { refreshFromServer } from '@/lib/server';
 import type { Book } from '@/lib/types';
+import { showAlert } from '@/platform/alert';
+import { COLUMN } from '@/platform/layout';
+import { pickBookFiles } from '@/platform/pick-books';
 import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
+import { useServer } from '@/store/server';
 import { useSettings, type LibrarySort } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
+
+const web = Platform.OS === 'web';
+
+/** Android reads a folder of the reader. Browsers take the files one by one. */
+async function chooseBooks() {
+  if (!web) await pickFolder();
+  else if (await pickBookFiles()) await scanLibrary();
+}
+
+function refresh() {
+  scanLibrary().catch(console.warn);
+  void refreshFromServer();
+}
 
 type Filter = 'all' | 'reading' | 'new' | 'done';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -37,6 +56,7 @@ const SORTS: { id: LibrarySort; label: string }[] = [
 function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }) {
   const p = usePalette();
   const updateBook = useLibrary((s) => s.updateBook);
+  const connected = useServer((s) => !!s.url);
   if (!book) return <Sheet open={false} onClose={onClose}><View /></Sheet>;
   const pages = book.totalChars ? Math.round(book.totalChars / 1500) : book.pdfPages;
   return (
@@ -118,9 +138,11 @@ function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }
             label={tx('Eliminar libro', 'Delete book')}
             icon={<Trash2 size={15} color={p.text} />}
             onPress={() =>
-              Alert.alert(
+              showAlert(
                 tx('¿Eliminar este libro?', 'Delete this book?'),
-                tx(`Se borrará «${book.title}» de tu carpeta y del dispositivo.`, `"${book.title}" will be removed from your folder and this device.`),
+                connected
+                  ? tx(`Se borrará «${book.title}» de este dispositivo y del servidor.`, `"${book.title}" will be removed from this device and the server.`)
+                  : tx(`Se borrará «${book.title}» de tu carpeta y del dispositivo.`, `"${book.title}" will be removed from your folder and this device.`),
                 [
                   { text: tx('Cancelar', 'Cancel'), style: 'cancel' },
                   {
@@ -128,14 +150,14 @@ function BookSheet({ book, onClose }: { book: Book | null; onClose: () => void }
                     style: 'destructive',
                     onPress: () => {
                       onClose();
-                      if (!deleteBook(book)) Alert.alert(tx('No se pudo eliminar el archivo', "Couldn't delete the file"));
+                      if (!deleteBook(book)) showAlert(tx('No se pudo eliminar el archivo', "Couldn't delete the file"));
                     },
                   },
                 ]
               )
             }
           />
-          {book.format === 'epub' && (
+          {book.format === 'epub' && !book.remote && (
             <Tap
               onPress={() => {
                 clearBookCache(book.id);
@@ -215,10 +237,10 @@ export default function Library() {
         }
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Tap onPress={pickFolder} accessibilityRole="button" style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
-            <FolderOpen size={16} color={p.ember} />
+          <Tap testID="library-choose" onPress={chooseBooks} accessibilityRole="button" style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}>
+            {web ? <FolderPlus size={16} color={p.ember} /> : <FolderOpen size={16} color={p.ember} />}
             <Txt v="label" tone="ember" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {folderName ?? tx('Elegir carpeta', 'Choose folder')}
+              {web ? tx('Añadir libros', 'Add books') : folderName ?? tx('Elegir carpeta', 'Choose folder')}
             </Txt>
           </Tap>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -229,7 +251,7 @@ export default function Library() {
             )}
           </View>
           {!!folderUri && (
-            <Tap onPress={() => scanLibrary()} disabled={scan.scanning} accessibilityRole="button" accessibilityLabel={tx('Actualizar', 'Refresh')} style={[iconBtn, { opacity: scan.scanning ? 0.4 : 1 }]}>
+            <Tap onPress={refresh} disabled={scan.scanning} accessibilityRole="button" accessibilityLabel={tx('Actualizar', 'Refresh')} style={[iconBtn, { opacity: scan.scanning ? 0.4 : 1 }]}>
               <RefreshCw size={18} color={p.soft} />
             </Tap>
           )}
@@ -302,20 +324,21 @@ export default function Library() {
         {q.trim() ? tx('Sin resultados', 'No results') : !folderUri ? tx('Tu biblioteca empieza aquí', 'Your library starts here') : filter !== 'all' ? tx('No hay libros en esta selección', 'No books in this selection') : tx('Aún no hay libros', 'No books yet')}
       </Txt>
       <Txt v="body" tone="muted" center>
-        {q.trim() ? tx('Prueba con otro título o autor, o borra la búsqueda.', 'Try another title or author, or clear your search.') : !folderUri ? tx('Elige la carpeta donde guardas tus EPUB, PDF, TXT o Markdown para empezar a leer.', 'Choose the folder containing your EPUB, PDF, TXT or Markdown books to start reading.') : filter !== 'all' ? tx('Prueba otra selección para ver el resto de tu biblioteca.', 'Try another selection to see the rest of your library.') : tx('Añade archivos EPUB, PDF, TXT o Markdown a tu carpeta y actualiza la biblioteca.', 'Add EPUB, PDF, TXT or Markdown files to your folder and refresh your library.')}
+        {q.trim() ? tx('Prueba con otro título o autor, o borra la búsqueda.', 'Try another title or author, or clear your search.') : !folderUri ? tx('Elige la carpeta donde guardas tus EPUB, PDF, TXT o Markdown para empezar a leer.', 'Choose the folder containing your EPUB, PDF, TXT or Markdown books to start reading.') : filter !== 'all' ? tx('Prueba otra selección para ver el resto de tu biblioteca.', 'Try another selection to see the rest of your library.') : web ? tx('Añade archivos EPUB, PDF, TXT o Markdown para empezar a leer.', 'Add EPUB, PDF, TXT or Markdown files to start reading.') : tx('Añade archivos EPUB, PDF, TXT o Markdown a tu carpeta y actualiza la biblioteca.', 'Add EPUB, PDF, TXT or Markdown files to your folder and refresh your library.')}
       </Txt>
       <View style={{ marginTop: 10, gap: 8, alignItems: 'center' }}>
         {!!q.trim() && <Cta kind="quiet" label={tx('Borrar búsqueda', 'Clear search')} onPress={() => setQ('')} />}
         {folderUri && !q.trim() && filter !== 'all' && <Cta kind="quiet" label={tx('Ver todos los libros', 'Show all books')} onPress={() => setFilter('all')} />}
-        {folderUri && !q.trim() && filter === 'all' && <Cta kind="quiet" label={tx('Actualizar biblioteca', 'Refresh library')} onPress={() => scanLibrary()} />}
-        {!folderUri && !q.trim() && <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />}
+        {web && !q.trim() && filter === 'all' && <Cta label={tx('Añadir libros', 'Add books')} onPress={chooseBooks} />}
+        {!web && folderUri && !q.trim() && filter === 'all' && <Cta kind="quiet" label={tx('Actualizar biblioteca', 'Refresh library')} onPress={refresh} />}
+        {!web && !folderUri && !q.trim() && <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />}
         {DISCOVER_ENABLED && !q.trim() && filter === 'all' && <Cta kind={folderUri ? 'primary' : 'ghost'} icon={<Compass size={18} color={folderUri ? p.onEmber : p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />}
       </View>
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
       <FlashList
         key={`${libraryView}-${cols}`}
         data={list}
@@ -324,7 +347,7 @@ export default function Library() {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: insets.bottom + TAB_BAR_SPACE + 24 }}
-        refreshControl={<RefreshControl refreshing={scan.scanning} onRefresh={() => scanLibrary()} tintColor={p.ember} colors={[p.ember]} progressBackgroundColor={p.surface} />}
+        refreshControl={<RefreshControl refreshing={scan.scanning} onRefresh={refresh} tintColor={p.ember} colors={[p.ember]} progressBackgroundColor={p.surface} />}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -367,6 +390,7 @@ export default function Library() {
                   )}
                 </View>
               </Tap>
+              <CloudMark book={item} />
               <Tap
                 onPress={() => setSelected(item)}
                 accessibilityRole="button"
@@ -407,6 +431,7 @@ export default function Library() {
                       </View>
                     )}
                   </Tap>
+                  <CloudMark book={item} />
                   <Tap
                     onPress={() => setSelected(item)}
                     accessibilityRole="button"

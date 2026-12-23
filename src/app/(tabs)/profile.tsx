@@ -1,11 +1,13 @@
 import { Bell, BookMarked, Clock, Contrast, Download, FolderOpen, Mail, Moon, Pencil, Shield, Sun, Upload, Vibrate } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 
 import { Card, Cta, PageHeader, Screen, SectionTitle, Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
 import { DailyGoalSettings } from '@/components/profile/daily-goal-settings';
+import { Row } from '@/components/profile/row';
+import { ServerSection } from '@/components/profile/server-section';
 import { Input, InputField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { usePalette } from '@/hooks/use-palette';
@@ -13,61 +15,16 @@ import { isEs, LOCALE, plural, tx } from '@/i18n';
 import { pickFolder } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
 import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progress-transfer';
+import { SERVER_AVAILABLE } from '@/lib/server';
+import { showAlert } from '@/platform/alert';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
 
-type Appearance = 'light' | 'dark' | 'eink';
+/** Browsers offer neither folders nor scheduled notifications. */
+const web = Platform.OS === 'web';
 
-function Row({
-  icon,
-  title,
-  hint,
-  right,
-  onPress,
-  disabled,
-  testID,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  hint?: string;
-  right?: React.ReactNode;
-  onPress?: () => void;
-  disabled?: boolean;
-  testID?: string;
-}) {
-  const hasRight = right != null;
-  const body = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        ...(hasRight ? { flexWrap: 'wrap' as const, alignContent: 'center' as const } : {}),
-        gap: 14,
-        minHeight: 56,
-        paddingVertical: 12,
-      }}
-    >
-      <View style={{ width: 24, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 120, justifyContent: 'center' }}>
-        <Txt v="label">{title}</Txt>
-        {!!hint && (
-          <Txt v="caption" tone="muted" numberOfLines={2}>
-            {hint}
-          </Txt>
-        )}
-      </View>
-      {right}
-    </View>
-  );
-  return onPress ? (
-    <Tap testID={testID} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} scale={0.99} style={{ opacity: disabled ? 0.5 : 1 }}>
-      {body}
-    </Tap>
-  ) : (
-    body
-  );
-}
+type Appearance = 'light' | 'dark' | 'eink';
 
 export default function Profile() {
   const p = usePalette();
@@ -79,17 +36,19 @@ export default function Profile() {
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert(tx('No se pudo abrir el enlace', 'Could not open the link'), url);
+      showAlert(tx('No se pudo abrir el enlace', 'Could not open the link'), url);
     }
   };
-  const transferError = () => Alert.alert(
+  const transferError = () => showAlert(
     tx('No se pudo completar la copia', 'Could not complete the backup'),
     tx('Comprueba que el archivo sea una copia de Ávido válida y que haya espacio disponible. Tus datos actuales se conservan si el archivo no es válido.', 'Check that the file is a valid Ávido backup and that storage is available. Invalid files leave your current data unchanged.')
   );
   const exportBackup = async () => {
     setTransferring(true);
     try {
-      if (await exportProgress()) Alert.alert(tx('Copia guardada', 'Backup saved'), tx('El archivo de progreso se ha guardado en la carpeta que has elegido.', 'The progress file was saved in your chosen folder.'));
+      if (await exportProgress()) showAlert(tx('Copia guardada', 'Backup saved'), web
+        ? tx('El archivo de progreso está en tus descargas.', 'The progress file is in your downloads.')
+        : tx('El archivo de progreso se ha guardado en la carpeta que has elegido.', 'The progress file was saved in your chosen folder.'));
     } catch {
       transferError();
     } finally {
@@ -105,7 +64,7 @@ export default function Profile() {
         return;
       }
       const bookCount = `${backup.books.length} ${plural(backup.books.length, ['libro', 'libros'], ['book', 'books'])}`;
-      Alert.alert(
+      showAlert(
         tx('¿Restaurar el progreso?', 'Restore progress?'),
         tx(
           `Copia del ${new Date(backup.exportedAt).toLocaleDateString(LOCALE)} con ${bookCount}. Reemplazará el progreso, el historial, los logros y los objetivos actuales. Los archivos de tus libros se conservan.`,
@@ -119,7 +78,7 @@ export default function Profile() {
             onPress: async () => {
               try {
                 await importProgress(backup);
-                Alert.alert(tx('Progreso restaurado', 'Progress restored'), tx('Si faltan libros, selecciona su carpeta. Se reconocerán por su nombre y tamaño.', 'If books are missing, select their folder. Books are matched by filename and size.'));
+                showAlert(tx('Progreso restaurado', 'Progress restored'), web ? undefined : tx('Si faltan libros, selecciona su carpeta. Se reconocerán por su nombre y tamaño.', 'If books are missing, select their folder. Books are matched by filename and size.'));
               } catch {
                 transferError();
               } finally {
@@ -202,6 +161,8 @@ export default function Profile() {
         />
       </Card>
 
+      {SERVER_AVAILABLE && <ServerSection />}
+
       <SectionTitle>{tx('Copia de progreso', 'Progress backup')}</SectionTitle>
       <Card style={{ paddingVertical: 6 }}>
         <Row testID="progress-export" disabled={transferring} icon={<Upload size={17} color={p.soft} />} title={tx('Exportar progreso', 'Export progress')} onPress={exportBackup} />
@@ -251,16 +212,16 @@ export default function Profile() {
             })}
           </View>
         </View>
-        <Row icon={<FolderOpen size={17} color={p.soft} />} title={tx('Carpeta de libros', 'Books folder')} hint={folderUri?.startsWith('file:///storage/') ? tx('Selecciona de nuevo para limitar el acceso', 'Select again to limit file access') : folderName ?? tx('Sin seleccionar', 'Not selected')} onPress={pickFolder} right={<Txt v="label" tone="ember">{tx('Cambiar', 'Change')}</Txt>} />
-        <Row
+        {!web && <Row icon={<FolderOpen size={17} color={p.soft} />} title={tx('Carpeta de libros', 'Books folder')} hint={folderUri?.startsWith('file:///storage/') ? tx('Selecciona de nuevo para limitar el acceso', 'Select again to limit file access') : folderName ?? tx('Sin seleccionar', 'Not selected')} onPress={pickFolder} right={<Txt v="label" tone="ember">{tx('Cambiar', 'Change')}</Txt>} />}
+        {!web && <Row
           icon={<Bell size={17} color={p.soft} />}
           title={tx('Recordatorios', 'Reminders')}
           right={sw(s.reminders, (v) => {
             s.set({ reminders: v });
             setTimeout(scheduleReminders, 0);
           })}
-        />
-        {s.reminders && (
+        />}
+        {!web && s.reminders && (
           <Row
             icon={<Clock size={17} color={p.soft} />}
             title={tx('Hora del aviso', 'Reminder time')}

@@ -1,0 +1,14 @@
+// The project maintainer's own server. Everybody else uses wrangler.jsonc.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "avido-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "routes": [{ "pattern": "avido-server.alejandrofernandezcamello.me", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "avido-library" }],
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }]
+}

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import storage from '@/platform/storage';
 import { createJSONStorage } from 'zustand/middleware';
 
-export const jsonStorage = createJSONStorage(() => AsyncStorage);
+export const jsonStorage = createJSONStorage(() => storage);

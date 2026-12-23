@@ -2,19 +2,19 @@
 
 ### Get hooked on books
 
-**A private Android reader that makes coming back to a book feel good**
+**A private reader for Android and the web that makes coming back to a book feel good**
 
 Silicon Valley made a fortune getting us hooked on feeds. Ávido borrows the streaks, rewards and little wins — and puts them to work for your next chapter.
 
-Read a few pages, earn XP and watch your progress grow. Your books and reading history stay on your device, with no account, ads or analytics.
+Read a few pages, earn XP and watch your progress grow. Your books and reading history stay with you, with no account, ads or analytics.
 
-[⬇️ Download Android APK](https://github.com/alexfdez1010/avido/releases/latest/download/avido.apk) · [🌍 Explore the website · ES / EN](https://avido.alejandrofernandezcamello.me/) · [🤝 Contribute](CONTRIBUTING.md)
+[⬇️ Download Android APK](https://github.com/alexfdez1010/avido/releases/latest/download/avido.apk) · [🌐 Open the web app](https://avido.alejandrofernandezcamello.me/) · [🌍 Explore the website · ES / EN](https://alexfdez1010.github.io/avido/) · [🤝 Contribute](CONTRIBUTING.md)
 
-Android · Spanish & English · Free & open source · MIT licensed
+Android & web · Spanish & English · Free & open source · MIT licensed
 
 ## 🎬 Meet Ávido in 33 seconds
 
-[![Watch the Ávido launch video in English](site/assets/video-poster-en.jpg)](https://avido.alejandrofernandezcamello.me/en/#film-heading)
+[![Watch the Ávido launch video in English](site/assets/video-poster-en.jpg)](https://alexfdez1010.github.io/avido/en/#film-heading)
 
 [Music and credits](site/assets/video-credits.txt).
 
@@ -41,13 +41,22 @@ Android · Spanish & English · Free & open source · MIT licensed
 - **Read on e-ink** — A monochrome mode, reduced motion and tap-to-turn pages suit Android e-ink devices.
 - **Find your next classic** — Browse and download from Project Gutenberg without leaving the app.
 
-The app follows your device language: Spanish (Spain) or English, with English as the fallback. Bring books without DRM, and check the copyright status of Gutenberg titles where you live. Releases are currently available for Android.
+The app follows your device language: Spanish (Spain) or English, with English as the fallback. Bring books without DRM, and check the copyright status of Gutenberg titles where you live. 
+## ☁️ The same page on every device
+
+Run your own free server on Cloudflare and your books, position, streak and achievements stay the same on your phone, tablet and computer. Turn a page on one and the others follow in a couple of seconds. What you read offline is added when you connect again.
+
+- **It is yours** — The server lives in your Cloudflare account. Nobody else holds your library.
+- **It takes one command** — `npm run setup`, or a deploy button. Follow the [server guide](docs/self-hosting.md).
+- **One token opens it** — Each device stores it encrypted, and the server only keeps a hash.
+
+The server is optional on Android. The [web app](https://avido.alejandrofernandezcamello.me/) needs one, and you can install it from the browser.
 
 ## 🔒 Keep your reading to yourself
 
-No account to create. No ads between chapters. No analytics recording your reading habits. Your library, progress and preferences are stored on your device, and you can read local books offline.
+No account to create. No ads between chapters. No analytics recording your reading habits. Your library, progress and preferences are stored on your device, and you can read local books offline. They leave it only if you connect your own server.
 
-Discover needs the internet and connects to Project Gutenberg. For details about permissions, local storage and device backups, read the [privacy guide](docs/privacy.md).
+Discover needs the internet and connects to Project Gutenberg, through your server in the web app. For details about permissions, local storage and device backups, read the [privacy guide](docs/privacy.md).
 
 Open source under [MIT](LICENSE), so you can see how it works, make it yours and help make it better.
 
@@ -69,7 +78,7 @@ Install updates over the existing app. Every release includes `SHA256SUMS.txt`; 
 
 ### Back up reading progress
 
-In **Profile → Progress backup**, choose **Export progress** and save the JSON outside the app, then use **Import progress** on the destination installation. The copy includes book positions, reading times, daily history, XP, achievements, finished books, name and goals. Import validates its SHA-256 checksum and contents, then asks before replacing current progress.
+With your own server this happens by itself, and it also keeps daily copies. Without one, in **Profile → Progress backup**, choose **Export progress** and save the JSON outside the app, then use **Import progress** on the destination installation. The copy includes book positions, reading times, daily history, XP, achievements, finished books, name and goals. Import validates its SHA-256 checksum and contents, then asks before replacing current progress.
 
 Book files and folder permissions are not included. Select the books folder again on a new device; books are matched by filename and size. Keep those unchanged. Ambiguous duplicates stay missing until they can be identified. Backups are plain JSON, not encrypted; protect them like your reading history.
 
@@ -111,12 +120,15 @@ Before starting a large change, [open an issue](https://github.com/alexfdez1010/
 - [Contributing](CONTRIBUTING.md) — setup, checks and pull requests.
 - [Privacy](docs/privacy.md) — local data, permissions and network connections.
 - [Architecture](docs/architecture.md) — project layout, data flow and persistence.
+- [Your own server](docs/self-hosting.md) — setup, updates, backups and removal.
+- [Server protocol](docs/server-protocol.md) — the API, how progress is merged and why nothing is lost.
+- [Web app](docs/pwa.md) — build, hosting and limits.
 - [Gamification](docs/gamification.md) — XP, levels, streaks, quests and achievements.
 - [Habit design](docs/habit-loop.md) — product intent and the limits of outcome claims.
 - [Internationalization](docs/i18n.md) — Spanish and English UI strings.
 - [Android testing](docs/android-testing.md) — emulator and device verification.
 - [Releasing](docs/releasing.md) — CI builds, versioning and signing.
-- [GitHub Pages](docs/github-pages.md) — the bilingual website and deployment.
+- [GitHub Pages](docs/github-pages.md) — the bilingual launch website and deployment.
 
 Built with Expo SDK 57, React Native, Expo Router, TypeScript, Zustand, Reanimated, FlashList and gluestack-ui.
 

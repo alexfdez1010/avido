@@ -1,7 +1,9 @@
 # Marketing website
 
 The independent static website in `site/` is published at
-[avido.alejandrofernandezcamello.me](https://avido.alejandrofernandezcamello.me/).
+[alexfdez1010.github.io/avido](https://alexfdez1010.github.io/avido/).
+The domain `avido.alejandrofernandezcamello.me` belongs to the [web app](pwa.md), which also serves
+the privacy pages generated here.
 It requires no app build, package installation, or client-side framework. The
 dependency-free `scripts/build-site.cjs` generator produces its localized HTML.
 

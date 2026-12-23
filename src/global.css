@@ -78,3 +78,67 @@
   --font-display: 'Fraunces_600SemiBold';
   --font-mono: 'JetBrainsMono_400Regular';
 }
+
+/* ─── Browser behaviour of the web app ───────────────────────────
+   Makes the page behave like the native app. Native ignores these selectors.
+   Fields keep normal selection. */
+@media screen {
+  html,
+  body {
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body [dir='auto'] {
+    -webkit-user-select: inherit;
+    user-select: inherit;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
+
+  /* The gesture handler blocks every touch action; here the list scrolls natively. */
+  [data-testid='reader-scroll'] {
+    touch-action: pan-y !important;
+  }
+
+  /* Native buttons show no focus ring on touch, but keyboard users need one. */
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  /* The field already marks its focus with the caret and the border, as on Android. */
+  [data-focus='true']:has(> input) {
+    box-shadow: none !important;
+  }
+
+  .avido-alert::backdrop {
+    background: var(--scrim);
+  }
+}
+
+/* Icons paint in document order, as on native. An unpositioned one would sit below an absolute sibling. */
+:where(svg) {
+  position: relative;
+}

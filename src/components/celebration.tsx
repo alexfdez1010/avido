@@ -80,7 +80,7 @@ function Card({ c, onDone }: { c: Celebration; onDone: () => void }) {
 
   return (
     <Animated.View entering={still ? undefined : FadeIn.duration(200)} exiting={still ? undefined : FadeOut.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center', zIndex: 1000 }]}>
-      <View style={{ position: 'absolute', top: H * 0.3, left: W / 2, width: 0, height: 0, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', top: H * 0.3, left: '50%', width: 0, height: 0, alignItems: 'center', justifyContent: 'center' }}>
         {!still && Array.from({ length: 34 }).map((_, i) => (
           <Particle key={`${c.id}-${i}`} i={i} seed={seed} color={colors[i % colors.length]} />
         ))}

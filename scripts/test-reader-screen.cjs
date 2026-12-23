@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 // Exercise screen callbacks and rendered props without starting a native runtime.
-async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5', platform = 'android' } = {}) {
+async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds = 0, loadError = false, targetMin = '5', platform = 'android', location } = {}) {
   let cursor = 0;
   let backs = 0;
   let flushes = 0;
@@ -17,7 +17,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   const timeouts = new Map();
   const enabledStates = [];
   let timerId = 0;
-  let book = { id: 'novel', title: 'A book', format, progress: 0, maxProgress: 0, readSeconds: 0 };
+  let book = { id: 'novel', title: 'A book', format, progress: 0, maxProgress: 0, readSeconds: 0, ...(location ? { location, progress: 0.5, maxProgress: 0.5 } : {}) };
   const prefs = {
     theme: 'night',
     font: 'literata',
@@ -64,7 +64,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   const imports = {
     react: { ...react, default: react },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    '@shopify/flash-list': { FlashList: 'FlashList' },
+    '@/platform/flash-list': { FlashList: 'FlashList' },
     'expo-keep-awake': { useKeepAwake() {} },
     'expo-navigation-bar': { NavigationBar: 'NavigationBar' },
     'expo-status-bar': { StatusBar: 'StatusBar' },
@@ -83,6 +83,10 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/components/reader/pdf-reader': { PdfReader: 'PdfReader' },
     '@/components/reader/settings-sheet': { ReaderSettingsSheet: 'ReaderSettingsSheet' },
     '@/components/reader/toc-sheet': { TocSheet: 'TocSheet' },
+    '@/components/server/book-gate': { BookGate: 'BookGate' },
+    '@/components/server/elsewhere-pill': { ElsewherePill: 'ElsewherePill' },
+    '@/platform/go-back': { goBack: () => backs++ },
+    '@/platform/layout': { COLUMN: undefined },
     '@/hooks/use-reading-tracker': { useReadingTracker: (_id, enabled) => { enabledStates.push(enabled); return tracker; } },
     '@/lib/content': { loadContent: () => loadError ? Promise.reject(new Error('Unreadable file')) : Promise.resolve(content) },
     '@/lib/daily-goals': { dailyGoalForDate: (s) => s.dailyGoalMin },
@@ -109,7 +113,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     clearTimeout: (id) => timeouts.delete(id), requestAnimationFrame: (callback) => callback(),
   });
   let tree;
-  const render = () => { cursor = 0; tree = exports.default(); while (effects.length) effects.shift()(); return tree; };
+  const render = () => { cursor = 0; tree = exports.ReaderScreen(); while (effects.length) effects.shift()(); return tree; };
   const all = (type) => {
     const found = [];
     const visit = (node) => { if (!node || typeof node !== 'object') return; if (Array.isArray(node)) return node.forEach(visit); if (node.type === type) found.push(node); visit(node.props?.children); };
@@ -184,6 +188,28 @@ test('closing before the position debounce saves the latest visible block', asyn
   assert.equal(app.book().location.chapter, 0);
   assert.equal(app.book().location.block, 0);
   assert.equal(app.pendingSaves(), 0);
+});
+
+test('opening a book does not move its place to the top of the page', async () => {
+  const at = { chapter: 0, block: 1 };
+  const paged = await setup({ layout: 'paged', location: at });
+  const { items } = paged.one('PagedView');
+  const [first, last] = [0, 1].map((i) => items.findIndex((item) => item.type === 'block' && item.i === i));
+  paged.one('PagedView').onPage(first, last, false);
+  assert.equal(paged.pendingSaves(), 0);
+  // Turning back leaves the place, and from then on every page counts.
+  paged.one('PagedView').onPage(first, first, false);
+  paged.render();
+  paged.back();
+  assert.equal(paged.book().location.block, 0);
+
+  const scroll = await setup({ location: at });
+  const blocks = scroll.one('FlashList').data.filter((item) => item.type === 'block').map((item) => ({ item }));
+  scroll.one('FlashList').onViewableItemsChanged({ viewableItems: blocks });
+  assert.equal(scroll.pendingSaves(), 0);
+  scroll.one('FlashList').onViewableItemsChanged({ viewableItems: blocks.slice(0, 1) });
+  scroll.back();
+  assert.equal(scroll.book().location.block, 0);
 });
 
 for (const seconds of [61, 300, 1801]) test(`leaving after ${seconds}s exits immediately without a recap or writing step`, async () => {

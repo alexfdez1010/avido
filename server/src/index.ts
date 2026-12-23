@@ -1,0 +1,79 @@
+import { authorize, bearerToken, socketToken } from './auth';
+import { deleteBook, getBook, getStatus, listBooks, putBook } from './books';
+import type { Env } from './env';
+import { proxyGutenberg } from './gutenberg';
+import { ApiError, failure, json, preflight } from './http';
+import { openSocket } from './live';
+import { getHistory, getSnapshot, getState, putState } from './state';
+
+export { Live } from './live';
+
+/** The contract is docs/server-protocol.md in the Ávido repository. */
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      return await handle(request, env, ctx);
+    } catch (error) {
+      if (error instanceof ApiError) return failure(error.code);
+      // Storage failed. The client keeps its data and tries again.
+      console.error('Unexpected error', error);
+      return failure('upstream');
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { pathname, searchParams } = new URL(request.url);
+  const { method } = request;
+
+  if (method === 'OPTIONS') return preflight();
+  if (pathname === '/') {
+    allow(method, 'GET');
+    return json({ name: 'avido-server', protocol: 1 });
+  }
+  if (!pathname.startsWith('/v1/')) throw new ApiError('not_found');
+
+  if (pathname === '/v1/events') {
+    await authorize(socketToken(request), env);
+    allow(method, 'GET');
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new ApiError('invalid');
+    return openSocket(env);
+  }
+  await authorize(bearerToken(request), env);
+
+  switch (pathname) {
+    case '/v1/status':
+      allow(method, 'GET');
+      return getStatus(env);
+    case '/v1/state':
+      allow(method, 'GET', 'PUT');
+      return method === 'PUT' ? putState(request, env, ctx) : getState(request, env);
+    case '/v1/state/history':
+      allow(method, 'GET');
+      return getHistory(env);
+    case '/v1/books':
+      allow(method, 'GET');
+      return listBooks(env);
+    case '/v1/gutenberg':
+      allow(method, 'GET');
+      return proxyGutenberg(searchParams.get('url'));
+  }
+
+  const day = /^\/v1\/state\/history\/(\d{4}-\d{2}-\d{2})$/.exec(pathname)?.[1];
+  if (day) {
+    allow(method, 'GET');
+    return getSnapshot(request, env, day);
+  }
+
+  const id = /^\/v1\/books\/([^/]+)$/.exec(pathname)?.[1];
+  if (!id) throw new ApiError('not_found');
+  allow(method, 'GET', 'HEAD', 'PUT', 'DELETE');
+  if (!/^[0-9a-f]{64}$/.test(id)) throw new ApiError('invalid');
+  if (method === 'PUT') return putBook(request, env, ctx, id);
+  if (method === 'DELETE') return deleteBook(env, ctx, id);
+  return getBook(request, env, id);
+}
+
+function allow(method: string, ...allowed: string[]): void {
+  if (!allowed.includes(method)) throw new ApiError('method_not_allowed');
+}

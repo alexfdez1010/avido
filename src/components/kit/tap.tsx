@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React from 'react';
-import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
+import { Platform, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 
 import { Pressable } from '@/components/ui/pressable';
@@ -10,6 +10,8 @@ const APressable = Animated.createAnimatedComponent(Pressable);
 
 export function haptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'select' = 'light') {
   if (!useSettings.getState().haptics) return;
+  // Browsers block vibration before the first tap, and report it as an error.
+  if (Platform.OS === 'web' && !navigator.userActivation?.hasBeenActive) return;
   if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   else if (kind === 'select') Haptics.selectionAsync().catch(() => {});
   else

@@ -1,14 +1,13 @@
 import { Image } from 'expo-image';
 import React, { memo, useState } from 'react';
-import { ScrollView, Text as RNText, View, useWindowDimensions, type TextProps } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import type { Block } from '@/lib/types';
 import { fonts, type ReadingFont } from '@/theme/fonts';
+import { useFileUrl } from '@/platform/file-url';
 import type { ReaderTheme } from '@/theme/palette';
 
-/** Visible overflow keeps italic overhangs whole at the edges of the column. */
-const unclipped = { overflow: 'visible' } as const;
-const Text = ({ style, ...rest }: TextProps) => <RNText {...rest} style={[unclipped, style]} />;
+import { MeasuredText as Text } from './measured-text';
 
 export type TextLine = { y: number; height: number };
 export type OnLines = (offset: number, lines: TextLine[]) => void;
@@ -58,12 +57,13 @@ function Code({ block, st }: { block: Block; st: BlockStyle }) {
 
 function Img({ src, st }: { src: string; st: BlockStyle }) {
   const { width } = useWindowDimensions();
+  const uri = useFileUrl(src);
   const [ratio, setRatio] = useState(1.4);
   const w = Math.min(width, 680) - st.margin * 2;
   return (
     <View style={[MEASURE_STYLE, { alignItems: 'center', marginVertical: 18 }]}>
       <Image
-        source={{ uri: src }}
+        source={{ uri }}
         style={{ width: w, height: Math.min(w * ratio, 620), borderRadius: 4 }}
         contentFit="contain"
         onLoad={(e) => e.source.width && setRatio(e.source.height / e.source.width)}

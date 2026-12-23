@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "avido-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request logs stay off: they would record what you read and when.
+  "observability": { "enabled": false },
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "avido-library" }],
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  // The free plan only allows SQLite-backed classes.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }]
+  // To use your own domain, already on Cloudflare, add a comma above and this line:
+  // "routes": [{ "pattern": "books.example.com", "custom_domain": true }]
+}

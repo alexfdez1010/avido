@@ -117,12 +117,17 @@ function transferSetup({ writeFails = false, canceled = false, raw } = {}) {
   const settings = store({ ...d.profile, mode: 'light', onboarded: true });
   const writes = [];
   const file = { size: 500, exists: true, text: async () => raw, delete() { this.exists = false; } };
-  const transfer = load('src/lib/progress-transfer.ts', {
-    '@react-native-async-storage/async-storage': { multiSet: async (entries) => { if (writeFails) throw Error('disk full'); writes.push(entries); } },
-    'expo-document-picker': { getDocumentAsync: async () => canceled ? { canceled: true } : { canceled: false, assets: [{ uri: 'file:///cache/copy' }] } },
-    'expo-file-system': { File: function () { return file; }, Paths: {} }, 'expo-sharing': {},
+  const progressImport = load('src/lib/progress-import.ts', {
+    '@/platform/storage': { multiSet: async (entries) => { if (writeFails) throw Error('disk full'); writes.push(entries); } },
     '@/store/game': { useGame: game }, '@/store/library': { useLibrary: library }, '@/store/settings': { useSettings: settings },
+    '@/store/server': { useServer: { getState: () => ({}) } }, './server/state': {},
     './library': { waitForLibraryScan: async () => {} }, './progress-backup': api,
+  });
+  const transfer = load('src/lib/progress-transfer.ts', {
+    'expo-document-picker': { getDocumentAsync: async () => canceled ? { canceled: true } : { canceled: false, assets: [{ uri: 'file:///cache/copy' }] } },
+    'expo-file-system': { File: function () { return file; }, Paths: {} }, 
+    '@/store/game': { useGame: game }, '@/store/library': { useLibrary: library }, '@/store/settings': { useSettings: settings },
+    './library': { waitForLibraryScan: async () => {} }, './progress-backup': api, './progress-import': progressImport,
   });
   return { transfer, library, game, settings, writes, file };
 }
@@ -170,9 +175,10 @@ function scannerSetup({ books = {}, files = [], folderUri = 'content://folder', 
   const state = { books, folderUri, replaceBooks: (next) => { state.books = next; }, updateBook: (id, patch) => Object.assign(state.books[id], patch) };
   const scan = { scanning: false, set: (patch) => Object.assign(scan, patch) };
   const api = load('src/lib/library.ts', {
-    'expo-file-system': { File, Directory },
+    'expo-file-system': { File, Directory, Paths: { document: { uri: 'file:///app/' } } },
+    './server/state': { noteDeleted: async () => {} }, '@/store/server': { useServer: { getState: () => ({}) } },
     'expo-crypto': { ...crypto, digestStringAsync: async (...args) => { await onDigest?.(state); return crypto.digestStringAsync(...args); } },
-    'react-native': { Alert: { alert() {} } }, '@/store/library': { useLibrary: { getState: () => state }, useScan: { getState: () => scan } },
+    '@/platform/alert': { showAlert() {} }, '@/store/library': { useLibrary: { getState: () => state }, useScan: { getState: () => scan } },
     './epub': {}, './paths': {}, './hash': hash, '@/i18n': { tx: (_es, en) => en },
   });
   return { api, state, scan };
@@ -240,13 +246,13 @@ test('export writes a validated backup only into the folder selected by the user
   const d = fixture();
   let written;
   const transfer = load('src/lib/progress-transfer.ts', {
-    '@react-native-async-storage/async-storage': {}, 'expo-document-picker': {},
+    '@/platform/storage': {}, 'expo-document-picker': {},
     'expo-file-system': { Directory: { pickDirectoryAsync: async () => ({ createFile: (name, mime) => {
       assert.match(name, /^avido-progress-.*\.json$/); assert.equal(mime, 'application/json');
       return { write: (raw) => { written = raw; }, exists: true, delete() {} };
     } }) } },
     '@/store/game': { useGame: app.game }, '@/store/library': { useLibrary: app.library }, '@/store/settings': { useSettings: app.settings },
-    './library': { waitForLibraryScan: async () => {} }, './progress-backup': api,
+    './library': { waitForLibraryScan: async () => {} }, './progress-backup': api, './progress-import': {},
   });
   assert.equal(await transfer.exportProgress(), true);
   const restored = await api.decodeProgressBackup(written);

@@ -3,6 +3,7 @@ import { ScrollView, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePalette } from '@/hooks/use-palette';
+import { COLUMN } from '@/platform/layout';
 
 import { Txt } from './txt';
 
@@ -17,6 +18,7 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
     return (
       <View
         style={{
+          ...COLUMN,
           flex: 1,
           backgroundColor: p.bg,
           paddingTop: insets.top,
@@ -32,6 +34,7 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
         {...rest}
         style={{ flex: 1, backgroundColor: p.bg }}
         contentContainerStyle={{
+          ...COLUMN,
           paddingTop: insets.top + 18,
           paddingHorizontal: pad,
           paddingBottom: insets.bottom + TAB_BAR_SPACE + 24,

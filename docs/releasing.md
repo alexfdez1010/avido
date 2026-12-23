@@ -143,7 +143,7 @@ keep their original files. Never tell users to uninstall before exporting progre
 
 ### Store preparation
 
-Public policy URLs: `/es/privacy/` and `/en/privacy/` on the production website.
+Public policy URLs: `/es/privacy/` and `/en/privacy/` on `avido.alejandrofernandezcamello.me`, served by the web app.
 The app links to the device language's policy from Profile. `scripts/build-privacy.cjs`
 is included by the website generator, requires no dependencies and must be updated
 alongside changes to data handling. Public support/privacy email:

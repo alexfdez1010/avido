@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File } from 'expo-file-system';
 
@@ -6,7 +5,7 @@ import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { waitForLibraryScan } from './library';
-import { backupFromState, decodeProgressBackup, encodeProgressBackup, restoreBooks, validateProgressBackup, type ProgressBackup } from './progress-backup';
+import { backupFromState, decodeProgressBackup, encodeProgressBackup, type ProgressBackup } from './progress-backup';
 
 export async function exportProgress(): Promise<boolean> {
   await waitForLibraryScan();
@@ -36,21 +35,4 @@ export async function pickProgressBackup(): Promise<ProgressBackup | null> {
   }
 }
 
-export async function importProgress(input: ProgressBackup): Promise<void> {
-  const backup = validateProgressBackup(input);
-  await waitForLibraryScan();
-  const { books, idMap } = restoreBooks(useLibrary.getState().books, backup.books);
-  const game = { ...backup.game, lastReconciled: backup.game.lastReconciled,
-    finished: backup.game.finished.map((b) => ({ ...b, id: idMap.get(b.id) ?? b.id })) };
-  const library = { ...useLibrary.getState(), books };
-  const settings = { ...useSettings.getState(), ...backup.profile };
-  // Await durable storage before reporting success or updating the visible state.
-  await AsyncStorage.multiSet([
-    ['avido.library', JSON.stringify({ state: library, version: 1 })],
-    ['avido.game', JSON.stringify({ state: game, version: 1 })],
-    ['avido.settings', JSON.stringify({ state: settings, version: 1 })],
-  ]);
-  useLibrary.setState({ books });
-  useGame.setState({ ...game, queue: [], hold: false });
-  useSettings.setState(backup.profile);
-}
+export { importProgress } from './progress-import';

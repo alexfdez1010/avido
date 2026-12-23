@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -21,7 +21,8 @@ export type PagedItem = { key: string; chars: number };
 
 type Box = { top: number; bottom: number };
 type Page = { start: number; end: number };
-type Measure = { y: number; h: number; laid?: boolean; offset?: number; lines?: TextLine[] };
+/** `node` is only there on web, where moving a block does not report a new layout. */
+type Measure = { node?: HTMLElement; y: number; h: number; laid?: boolean; offset?: number; lines?: TextLine[] };
 
 type Props<T extends PagedItem> = {
   items: T[];
@@ -174,6 +175,15 @@ export function PagedView<T extends PagedItem>({
   const compute = useCallback(() => {
     const m = measures.current;
     for (let i = from; i < to; i++) if (!m.get(i)?.laid) return;
+    if (m.get(from)?.node) {
+      const top = m.get(from)!.node!.getBoundingClientRect().top;
+      for (let i = from; i < to; i++) {
+        const it = m.get(i)!;
+        const rect = it.node!.getBoundingClientRect();
+        it.y = rect.top - top;
+        it.h = rect.height;
+      }
+    }
     const boxes: Box[] = [];
     for (let i = from; i < to; i++) {
       const it = m.get(i)!;
@@ -587,9 +597,9 @@ export function PagedView<T extends PagedItem>({
   const peekMask = peekP ? Math.max(0, peekP.end - peekP.start) : 0;
 
   const onItemLayout = useCallback(
-    (idx: number, y: number, h: number) => {
+    (idx: number, y: number, h: number, node?: HTMLElement) => {
       const prev = measures.current.get(idx);
-      measures.current.set(idx, { ...prev, y, h, laid: true });
+      measures.current.set(idx, { ...prev, y, h, node, laid: true });
       schedule();
     },
     [schedule]
@@ -667,12 +677,12 @@ function Measured<T extends PagedItem>({
   index: number;
   item: T;
   renderItem: Props<T>['renderItem'];
-  onItemLayout: (idx: number, y: number, h: number) => void;
+  onItemLayout: (idx: number, y: number, h: number, node?: HTMLElement) => void;
   onItemLines: (idx: number, offset: number, lines: TextLine[]) => void;
 }) {
   const onLines = useCallback<OnLines>((offset, lines) => onItemLines(index, offset, lines), [index, onItemLines]);
   return (
-    <View collapsable={false} onLayout={(e) => onItemLayout(index, e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
+    <View collapsable={false} onLayout={(e) => onItemLayout(index, e.nativeEvent.layout.y, e.nativeEvent.layout.height, Platform.OS === 'web' ? (e.nativeEvent as unknown as { target: HTMLElement }).target : undefined)}>
       {renderItem(item, index, onLines)}
     </View>
   );

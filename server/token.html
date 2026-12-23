@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Create an Ávido token</title>
+<style>
+  :root { color-scheme: light dark; --soft: light-dark(#f1ede4, #2a2823); --ink: light-dark(#24211b, #f3efe6); }
+  body { max-width: 36rem; margin: 0 auto; padding: 3rem 1.25rem; font: 1.0625rem/1.55 system-ui, sans-serif;
+    color: var(--ink); background: light-dark(#fffdf8, #1a1916); }
+  h1 { margin: 0 0 1.5rem; font-size: 1.75rem; line-height: 1.2; }
+  h2 { margin: 2rem 0 .25rem; font-size: 1.125rem; }
+  p { margin: 0 0 .75rem; }
+  output { display: block; padding: .875rem 1rem; border-radius: .5rem; background: var(--soft);
+    font: .9375rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+  button { min-height: 2.75rem; margin-top: .75rem; padding: 0 1.125rem; border: 0; border-radius: .5rem;
+    font: inherit; font-weight: 600; color: light-dark(#fffdf8, #1a1916); background: var(--ink); cursor: pointer; }
+  button:focus-visible { outline: 3px solid light-dark(#a24a12, #f0a868); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Create an Ávido token</h1>
+  <button id="create" type="button">Create token</button>
+  <p id="error" role="alert"></p>
+  <div id="result" hidden>
+    <h2>Token</h2>
+    <p>Keep it in your password manager. You type it in Ávido.</p>
+    <output id="token"></output>
+    <button type="button" data-copy="token">Copy token</button>
+    <h2>Hash</h2>
+    <p>Paste it in Cloudflare as <code>TOKEN_HASH</code>.</p>
+    <output id="hash"></output>
+    <button type="button" data-copy="hash">Copy hash</button>
+  </div>
+</main>
+<script>
+  // Everything happens in this page. The policy above blocks any connection.
+  const $ = (id) => document.getElementById(id);
+
+  $('create').addEventListener('click', async () => {
+    if (!crypto.subtle) {
+      $('error').textContent = 'This browser cannot create the hash here. Open the file in Chrome, Edge or Firefox.';
+      return;
+    }
+    const random = crypto.getRandomValues(new Uint8Array(32));
+    const token = 'avido_' + btoa(String.fromCharCode(...random))
+      .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    $('token').textContent = token;
+    $('hash').textContent = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    $('result').hidden = false;
+    $('create').hidden = true;
+  });
+
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    const label = button.textContent;
+    button.addEventListener('click', async () => {
+      const output = $(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(output.textContent);
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = label; }, 2000);
+      } catch {
+        getSelection().selectAllChildren(output);
+      }
+    });
+  }
+</script>
+</body>
+</html>

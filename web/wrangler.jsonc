@@ -1,0 +1,15 @@
+{
+  // Static hosting of the web app. There is no Worker code: only files, _headers and _redirects.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "avido-web",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "avido.alejandrofernandezcamello.me", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // Every route of the app, such as /library or /reader/<id>, is served by index.html.
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
+  }
+}

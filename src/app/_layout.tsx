@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { NavigationBar } from 'expo-navigation-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -17,8 +17,11 @@ import { useAppFonts } from '@/hooks/use-app-fonts';
 import { usePalette } from '@/hooks/use-palette';
 import { scanLibrary } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
+import { loadSyncState, SERVER_AVAILABLE, SERVER_REQUIRED, startAutoSync } from '@/lib/server';
+import { booksDirectoryUri, platformReady } from '@/platform/ready';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
+import { useServer } from '@/store/server';
 import { useSettings } from '@/store/settings';
 import '@/global.css';
 
@@ -27,12 +30,20 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function useHydrated() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const stores = [useSettings, useLibrary, useGame];
+    const stores = [useSettings, useLibrary, useGame, useServer];
+    let platform = false;
     const check = () => {
-      if (stores.every((s) => s.persist.hasHydrated())) setReady(true);
+      if (platform && stores.every((s) => s.persist.hasHydrated())) setReady(true);
     };
     const unsubs = stores.map((s) => s.persist.onFinishHydration(check));
-    check();
+    // A failed read of the sync state only means merging as on the first connection.
+    platformReady()
+      .then(() => loadSyncState().catch(console.warn))
+      .then(() => {
+        platform = true;
+        check();
+      })
+      .catch(console.error);
     return () => unsubs.forEach((u) => u());
   }, []);
   return ready;
@@ -54,7 +65,10 @@ export default function RootLayout() {
     SplashScreen.hideAsync().catch(() => {});
     useGame.getState().reconcile();
     useGame.getState().evaluate();
+    const fixedFolder = booksDirectoryUri();
+    if (fixedFolder && useLibrary.getState().folderUri !== fixedFolder) useLibrary.getState().setFolder(fixedFolder);
     if (useLibrary.getState().folderUri) scanLibrary().catch(console.warn);
+    const stopSync = SERVER_AVAILABLE ? startAutoSync() : undefined;
     scheduleReminders();
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
@@ -64,8 +78,18 @@ export default function RootLayout() {
         scheduleReminders();
       }
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      stopSync?.();
+    };
   }, [ready]);
+
+  const connected = useServer((s) => !!s.url);
+  const pathname = usePathname();
+  const mustConnect = ready && SERVER_REQUIRED && !connected && pathname !== '/onboarding';
+  useEffect(() => {
+    if (mustConnect) router.replace('/onboarding');
+  }, [mustConnect]);
 
   if (!ready) return null;
 

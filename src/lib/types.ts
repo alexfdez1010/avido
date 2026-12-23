@@ -37,6 +37,8 @@ export type Book = {
   readPages?: number;
   metaLoaded: boolean;
   missing?: boolean;
+  /** Stored on the server and not on this device: `uri` is empty until it is downloaded. */
+  remote?: boolean;
   error?: string;
 };
 

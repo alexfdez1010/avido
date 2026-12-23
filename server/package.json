@@ -1,0 +1,41 @@
+{
+  "name": "avido-server",
+  "version": "1.0.0",
+  "description": "Self-hosted sync and library server for Ávido, on Cloudflare Workers and R2",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "token": "node scripts/token.mjs",
+    "snapshot": "node scripts/snapshot.mjs",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "bundle": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "test": "npm run bundle && node --test --test-timeout=60000 \"test/*.test.ts\""
+  },
+  "cloudflare": {
+    "bindings": {
+      "TOKEN_HASH": {
+        "description": "The **hash** of your access token, never the token itself. Create both with [the token page](https://github.com/alexfdez1010/avido/blob/main/docs/self-hosting.md#create-a-token-without-a-terminal)."
+      },
+      "BUCKET": {
+        "description": "Stores your books and reading progress. Turn on [R2](https://dash.cloudflare.com/?to=/:account/r2/overview) in your account first."
+      },
+      "LIVE": {
+        "description": "Tells your other devices at once when something changes. It stores no data."
+      }
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "22.20.8",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

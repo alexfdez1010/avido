@@ -3,6 +3,7 @@ import React, { memo } from 'react';
 import { View } from 'react-native';
 
 import type { Book } from '@/lib/types';
+import { useFileUrl } from '@/platform/file-url';
 import { fonts } from '@/theme/fonts';
 
 import { Txt } from './txt';
@@ -12,6 +13,7 @@ function hsl(h: number, s: number, l: number) {
 }
 
 export const Cover = memo(function Cover({ book, width, radius = 6 }: { book: Pick<Book, 'id' | 'title' | 'author' | 'coverUri' | 'hue' | 'format'>; width: number; radius?: number }) {
+  const coverUrl = useFileUrl(book.coverUri);
   const height = Math.round(width * 1.5);
   const tiny = width < 68;
   const small = width < 96;
@@ -36,7 +38,7 @@ export const Cover = memo(function Cover({ book, width, radius = 6 }: { book: Pi
       }}
     >
       {book.coverUri ? (
-        <Image source={{ uri: book.coverUri }} style={{ width, height }} contentFit="cover" transition={180} />
+        <Image source={{ uri: coverUrl }} style={{ width, height }} contentFit="cover" transition={180} />
       ) : (
         <View
           style={{
