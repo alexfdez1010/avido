@@ -1,24 +1,24 @@
 import { Redirect, Tabs } from 'expo-router';
-import { BookOpen, ChartColumn, Flame as FlameIcon, Trophy, UserRound } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_HEIGHT, Tap, Txt } from '@/components/kit';
+import { TABS } from '@/components/tabs';
 import { usePalette } from '@/hooks/use-palette';
-import { COLUMN } from '@/platform/layout';
+import { useDesktop } from '@/platform/desktop';
+import { useColumn } from '@/platform/layout';
 import { useSettings } from '@/store/settings';
-import { tx } from '@/i18n';
 import { fonts } from '@/theme/fonts';
-
-const ICONS = { index: FlameIcon, library: BookOpen, stats: ChartColumn, trophies: Trophy, profile: UserRound } as const;
-const LABELS = { index: tx('Hoy', 'Today'), library: tx('Biblioteca', 'Library'), stats: tx('Datos', 'Stats'), trophies: tx('Logros', 'Trophies'), profile: tx('Tú', 'You') } as const;
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 function TabBar({ state, navigation }: TabBarProps) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const column = useColumn();
+  // The sidebar of the root layout takes its place.
+  if (useDesktop()) return null;
   return (
     <View
       style={{
@@ -30,12 +30,12 @@ function TabBar({ state, navigation }: TabBarProps) {
         backgroundColor: p.surface,
       }}
     >
-      <View style={{ ...COLUMN, flexDirection: 'row', height: TAB_BAR_HEIGHT, paddingHorizontal: 8 }}>
+      <View style={{ ...column, flexDirection: 'row', height: TAB_BAR_HEIGHT, paddingHorizontal: 8 }}>
         {state.routes.map((route, i) => {
           const focused = state.index === i;
-          const name = route.name as keyof typeof ICONS;
-          const Icon = ICONS[name];
-          if (!Icon) return null;
+          const tab = TABS.find((t) => t.name === route.name);
+          if (!tab) return null;
+          const { Icon, label } = tab;
           return (
             <Tap
               key={route.key}
@@ -43,7 +43,7 @@ function TabBar({ state, navigation }: TabBarProps) {
               scale={1}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={LABELS[name]}
+              accessibilityLabel={label}
               onPress={() => {
                 const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
@@ -85,7 +85,7 @@ function TabBar({ state, navigation }: TabBarProps) {
                 style={{ fontSize: 11.5, lineHeight: 15, fontFamily: focused ? fonts.uiBold : fonts.uiMedium, paddingHorizontal: 2, textAlign: 'center' }}
                 color={focused ? p.text : p.muted}
               >
-                {LABELS[name]}
+                {label}
               </Txt>
             </Tap>
           );

@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { Card, Cover, Cta, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
+import { Card, Columns, Cover, Cta, PageHeader, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
 import { usePalette } from '@/hooks/use-palette';
 import { fmtNum, LOCALE, tx } from '@/i18n';
 import { formatDuration, formatDurationCompact, monthShort, weekdayShort } from '@/lib/dates';
 import { CHARS_PER_WORD, peakHours, previousStats, rangeStats, relativeChange, type Bucket, type StatsRange } from '@/lib/stats';
 import { CHARS_PER_PAGE } from '@/lib/types';
+import { useDesktop } from '@/platform/desktop';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
@@ -261,6 +262,7 @@ function Line({ label, value, hint }: { label: string; value: string; hint?: str
 const pad2 = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 export default function Stats() {
+  const desktop = useDesktop();
   const p = usePalette();
   const days = useGame((s) => s.days);
   const totalSec = useGame((s) => s.totalSec);
@@ -309,11 +311,8 @@ export default function Stats() {
   const minPerPage = st.pagesPerHour ? 60 / st.pagesPerHour : null;
   const avgSession = st.sessions > 0 ? st.sec / st.sessions : 0;
 
-  return (
-    <Screen>
-      {header}
-      <RangePicker value={range} onChange={setRange} />
-
+  const chart = (
+    <>
       <Card style={{ marginTop: 18, padding: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
           <Txt style={{ fontFamily: fonts.displayBlackItalic, fontSize: 68, lineHeight: 76, letterSpacing: -2, paddingRight: 8, maxWidth: '48%', color: p.ink ? p.text : p.ember }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
@@ -334,7 +333,10 @@ export default function Stats() {
           <PagesChart key={range} buckets={st.buckets} monthly={st.monthly} />
         </View>
       </Card>
-
+    </>
+  );
+  const numbers = (
+    <>
       <View style={{ marginTop: 22 }}>
         <StatRow
           items={[
@@ -379,7 +381,10 @@ export default function Stats() {
           { value: st.longest ? formatDurationCompact(st.longest) : '–', label: tx('la más larga', 'longest') },
         ]}
       />
-
+    </>
+  );
+  const when = (
+    <>
       <SectionTitle>{tx('Cuándo lees', 'When you read')}</SectionTitle>
       {peak ? (
         <>
@@ -416,7 +421,10 @@ export default function Stats() {
           />
         </View>
       )}
-
+    </>
+  );
+  const byBook = (
+    <>
       {topBooks.length > 0 && (
         <>
           <SectionTitle>{tx('Por libro', 'By book')}</SectionTitle>
@@ -445,6 +453,25 @@ export default function Stats() {
               </Tap>
             );
           })}
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <Screen>
+      {header}
+      <View style={desktop ? { maxWidth: 480 } : undefined}>
+        <RangePicker value={range} onChange={setRange} />
+      </View>
+      {desktop ? (
+        <Columns ratio={1.4} main={<>{chart}{when}</>} side={<>{numbers}{byBook}</>} />
+      ) : (
+        <>
+          {chart}
+          {numbers}
+          {when}
+          {byBook}
         </>
       )}
 

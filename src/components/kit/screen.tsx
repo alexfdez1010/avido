@@ -3,7 +3,8 @@ import { ScrollView, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePalette } from '@/hooks/use-palette';
-import { COLUMN } from '@/platform/layout';
+import { useDesktop } from '@/platform/desktop';
+import { useColumn } from '@/platform/layout';
 
 import { Txt } from './txt';
 
@@ -11,18 +12,29 @@ export const TAB_BAR_HEIGHT = 68;
 export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + 8;
 export const GUTTER = 20;
 
-export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: ScrollViewProps & { scroll?: boolean; pad?: number }) {
+/** Margins of a main screen: under the clock and above the tab bar, or next to the sidebar on a computer. */
+export function useScreenInsets() {
+  const insets = useSafeAreaInsets();
+  return useDesktop()
+    ? { top: 36, bottom: 48, gutter: 40 }
+    : { top: insets.top + 18, bottom: insets.bottom + TAB_BAR_SPACE + 24, gutter: GUTTER };
+}
+
+export function Screen({ children, scroll = true, pad, ...rest }: ScrollViewProps & { scroll?: boolean; pad?: number }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const column = useColumn();
+  const desktop = useDesktop();
+  const { top, bottom, gutter } = useScreenInsets();
   if (!scroll)
     return (
       <View
         style={{
-          ...COLUMN,
+          ...column,
           flex: 1,
           backgroundColor: p.bg,
           paddingTop: insets.top,
-          paddingHorizontal: pad,
+          paddingHorizontal: pad ?? gutter,
         }}
       >
         {children}
@@ -34,12 +46,12 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
         {...rest}
         style={{ flex: 1, backgroundColor: p.bg }}
         contentContainerStyle={{
-          ...COLUMN,
-          paddingTop: insets.top + 18,
-          paddingHorizontal: pad,
-          paddingBottom: insets.bottom + TAB_BAR_SPACE + 24,
+          ...column,
+          paddingTop: top,
+          paddingHorizontal: pad ?? gutter,
+          paddingBottom: bottom,
         }}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={desktop}
       >
         {children}
       </ScrollView>
@@ -55,6 +67,23 @@ export function Screen({ children, scroll = true, pad = GUTTER, ...rest }: Scrol
           opacity: 1,
         }}
       />
+    </View>
+  );
+}
+
+/** Two columns on a computer. Elsewhere, one after the other. */
+export function Columns({ main, side, ratio = 1 }: { main: React.ReactNode; side: React.ReactNode; ratio?: number }) {
+  if (!useDesktop())
+    return (
+      <>
+        {main}
+        {side}
+      </>
+    );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 32 }}>
+      <View style={{ flex: ratio, minWidth: 0 }}>{main}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{side}</View>
     </View>
   );
 }

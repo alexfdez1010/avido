@@ -5,7 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { Platform, RefreshControl, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bar, Cover, Cta, GUTTER, PageHeader, Sheet, TAB_BAR_SPACE, Tap, Txt } from '@/components/kit';
+import { Bar, Cover, Cta, PageHeader, Sheet, Tap, Txt, useScreenInsets } from '@/components/kit';
 import { CloudMark } from '@/components/server/cloud-mark';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
@@ -17,7 +17,8 @@ import { clearBookCache } from '@/lib/paths';
 import { refreshFromServer } from '@/lib/server';
 import type { Book } from '@/lib/types';
 import { showAlert } from '@/platform/alert';
-import { COLUMN, WIDE } from '@/platform/layout';
+import { useDesktop } from '@/platform/desktop';
+import { useColumn, WIDE } from '@/platform/layout';
 import { pickBookFiles } from '@/platform/pick-books';
 import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
@@ -194,9 +195,15 @@ export default function Library() {
   const [selected, setSelected] = useState<Book | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
 
-  const cols = width >= 800 ? 4 : width >= 600 ? 3 : 2;
-  const gap = width >= WIDE ? 20 : 16;
-  const cw = Math.floor((width - GUTTER * 2 - gap * (cols - 1)) / cols);
+  const desktop = useDesktop();
+  const column = useColumn();
+  const { top, bottom, gutter } = useScreenInsets();
+  const gap = desktop ? 24 : width >= WIDE ? 20 : 16;
+  // On a computer the scroll bar may take some of the width.
+  const inner = width - gutter * 2 - (desktop ? 16 : 0);
+  const cols = desktop ? Math.floor((inner + gap) / (180 + gap)) : width >= 800 ? 4 : width >= 600 ? 3 : 2;
+  const cw = Math.floor((inner - gap * (cols - 1)) / cols);
+  const columns = libraryView === 'grid' ? cols : desktop ? 2 : 1;
 
   const all = useMemo(() => Object.values(books).filter((b) => !b.missing), [books]);
   const list = useMemo(() => {
@@ -215,7 +222,7 @@ export default function Library() {
   const sortLabel = SORTS.find((s) => s.id === librarySort)?.label ?? SORTS[0].label;
   const iconBtn = { width: 44, height: 48, borderRadius: 14, borderWidth: p.ink ? 1 : 0, borderColor: p.ink ? p.text : 'transparent', alignItems: 'center' as const, justifyContent: 'center' as const };
   const header = (
-    <View style={{ paddingTop: insets.top + 18 }}>
+    <View style={{ paddingTop: top }}>
       <PageHeader
         title={tx('Biblioteca', 'Library')}
         right={
@@ -262,36 +269,38 @@ export default function Library() {
           </View>
         )}
       </PageHeader>
-      <Input style={{ marginTop: 0, backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
-        <InputSlot style={{ paddingLeft: 14 }}>
-          <Search size={17} color={p.muted} />
-        </InputSlot>
-        <InputField value={q} onChangeText={setQ} placeholder={tx('Buscar título o autor', 'Search title or author')} placeholderTextColor={p.muted} returnKeyType="search" autoCorrect={false} style={{ fontFamily: fonts.ui, color: p.text, fontSize: 15 }} />
-        {!!q && (
-          <InputSlot accessibilityLabel={tx('Borrar búsqueda', 'Clear search')} style={{ width: 48, height: 48, justifyContent: 'center' }} onPress={() => setQ('')}>
-            <X size={16} color={p.muted} />
+      <View style={desktop ? { flexDirection: 'row', alignItems: 'center', gap: 20 } : undefined}>
+        <Input style={{ marginTop: 0, ...(desktop ? { flex: 1, width: 'auto' } : null), backgroundColor: p.surface, borderWidth: 1, borderColor: p.ink ? p.text : p.line, height: 50, borderRadius: 14 }}>
+          <InputSlot style={{ paddingLeft: 14 }}>
+            <Search size={17} color={p.muted} />
           </InputSlot>
-        )}
-      </Input>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
-        {FILTERS.map((f) => {
-          const on = f.id === filter;
-          return (
-            <Tap
-              key={f.id}
-              feedback="select"
-              scale={0.98}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => setFilter(f.id)}
-              style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 22, backgroundColor: on ? p.text : p.surface, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Txt v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.bg : p.muted}>
-                {f.label}
-              </Txt>
-            </Tap>
-          );
-        })}
+          <InputField value={q} onChangeText={setQ} placeholder={tx('Buscar título o autor', 'Search title or author')} placeholderTextColor={p.muted} returnKeyType="search" autoCorrect={false} style={{ fontFamily: fonts.ui, color: p.text, fontSize: 15 }} />
+          {!!q && (
+            <InputSlot accessibilityLabel={tx('Borrar búsqueda', 'Clear search')} style={{ width: 48, height: 48, justifyContent: 'center' }} onPress={() => setQ('')}>
+              <X size={16} color={p.muted} />
+            </InputSlot>
+          )}
+        </Input>
+        <View style={{ flexDirection: 'row', gap: 6, ...(desktop ? { width: 400 } : { marginTop: 12 }) }}>
+          {FILTERS.map((f) => {
+            const on = f.id === filter;
+            return (
+              <Tap
+                key={f.id}
+                feedback="select"
+                scale={0.98}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setFilter(f.id)}
+                style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 22, backgroundColor: on ? p.text : p.surface, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Txt v="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 13, fontFamily: on ? fonts.uiBold : fonts.uiMedium }} color={on ? p.bg : p.muted}>
+                  {f.label}
+                </Txt>
+              </Tap>
+            );
+          })}
+        </View>
       </View>
       {list.length > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 14 }}>
@@ -338,22 +347,22 @@ export default function Library() {
   );
 
   return (
-    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
       <FlashList
-        key={`${libraryView}-${cols}`}
+        key={`${libraryView}-${columns}`}
         data={list}
-        numColumns={libraryView === 'grid' ? cols : 1}
+        numColumns={columns}
         keyExtractor={(b) => b.id}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: insets.bottom + TAB_BAR_SPACE + 24 }}
+        contentContainerStyle={{ ...column, paddingHorizontal: gutter, paddingBottom: bottom }}
         refreshControl={<RefreshControl refreshing={scan.scanning} onRefresh={refresh} tintColor={p.ember} colors={[p.ember]} progressBackgroundColor={p.surface} />}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={desktop}
         renderItem={({ item, index }) =>
           libraryView === 'list' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, ...(desktop ? { flex: 1, paddingRight: index % 2 ? 0 : 32 } : null) }}>
               <Tap
                 onPress={() => router.push(`/reader/${item.id}`)}
                 onLongPress={() => setSelected(item)}

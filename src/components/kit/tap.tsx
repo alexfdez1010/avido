@@ -22,6 +22,9 @@ export function haptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'select'
 
 type TapProps = Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scale?: number; feedback?: Parameters<typeof haptic>[0] | false };
 
+/** Lets global.css answer to the mouse. */
+const HOVER = Platform.OS === 'web' ? { dataSet: { tap: '' } } : null;
+
 export function Tap({ style, scale = 0.97, feedback = 'light', onPress, onPressIn, onPressOut, children, ...rest }: TapProps) {
   const reduceMotion = useReducedMotion();
   const eink = useSettings((state) => state.eink);
@@ -30,6 +33,7 @@ export function Tap({ style, scale = 0.97, feedback = 'light', onPress, onPressI
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: reduceMotion || eink ? 1 : s.get() }] }));
   return (
     <APressable
+      {...HOVER}
       {...rest}
       onPressIn={(e) => {
         s.set(withTiming(scale, motion));

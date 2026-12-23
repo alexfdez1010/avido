@@ -133,6 +133,22 @@
     box-shadow: none !important;
   }
 
+  /* On a computer, what can be pressed answers to the mouse, and scroll bars suit both modes. */
+  @media (hover: hover) and (pointer: fine) {
+    [data-tap] {
+      transition: opacity 0.12s ease-out;
+    }
+
+    [data-tap]:hover:not([aria-disabled='true']) {
+      opacity: 0.8;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(128 128 128 / 0.45) transparent;
+    }
+  }
+
   .avido-alert::backdrop {
     background: var(--scrim);
   }

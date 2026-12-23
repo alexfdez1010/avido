@@ -14,7 +14,8 @@ import { catalogUrl, downloadFreeBook, fetchCatalog, fileNameFor, GUTENBERG_HEAD
 import { coverHeaders } from '@/lib/gutenberg-request';
 import { pickFolder } from '@/lib/library';
 import { goBack } from '@/platform/go-back';
-import { COLUMN } from '@/platform/layout';
+import { useDesktop } from '@/platform/desktop';
+import { useColumn } from '@/platform/layout';
 import { useLibrary } from '@/store/library';
 import { fonts } from '@/theme/fonts';
 import { isEs, tx } from '@/i18n';
@@ -78,6 +79,8 @@ export default function DiscoverRoute() {
 function Discover() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const desktop = useDesktop();
+  const column = useColumn();
   const folderUri = useLibrary((s) => s.folderUri);
   const downloaded = useLibrary((s) => s.downloaded);
   const [q, setQ] = useState('');
@@ -158,7 +161,7 @@ function Discover() {
   };
 
   const header = (
-    <View style={{ paddingTop: insets.top + 6 }}>
+    <View style={{ paddingTop: desktop ? 24 : insets.top + 6 }}>
       <View style={{ paddingBottom: 18 }}>
         <Tap onPress={goBack} accessibilityLabel={tx('Volver', 'Back')} style={{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
           <ArrowLeft size={22} color={p.text} />
@@ -226,8 +229,10 @@ function Discover() {
   );
 
   return (
-    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
       <FlashList
+        key={desktop ? 2 : 1}
+        numColumns={desktop ? 2 : 1}
         data={loading || failed ? [] : books}
         keyExtractor={(b) => String(b.id)}
         extraData={{ status, downloaded, folderUri }}
@@ -238,12 +243,13 @@ function Discover() {
         onEndReachedThreshold={0.6}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 20 }}
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => {
+        contentContainerStyle={{ ...column, paddingHorizontal: desktop ? 40 : GUTTER, paddingBottom: insets.bottom + 20 }}
+        showsVerticalScrollIndicator={desktop}
+        renderItem={({ item, index }) => {
           const s = status[item.id];
           const done = (!!s && s !== 'loading' && s !== 'error') || (!!downloaded[item.id] && !s);
-          return <Row book={item} status={s} done={done} onPress={() => onBook(item)} />;
+          const row = <Row book={item} status={s} done={done} onPress={() => onBook(item)} />;
+          return desktop ? <View style={{ flex: 1, paddingRight: index % 2 ? 0 : 32 }}>{row}</View> : row;
         }}
       />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg, opacity: 1 }} />

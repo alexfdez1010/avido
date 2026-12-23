@@ -12,7 +12,8 @@ import { ACHIEVEMENTS, achievementRatio, achievementsIn, COLLECTIONS, type Achie
 import { useAchievementContext } from '@/hooks/use-achievements';
 import { usePalette } from '@/hooks/use-palette';
 import { tx } from '@/i18n';
-import { COLUMN } from '@/platform/layout';
+import { useDesktop } from '@/platform/desktop';
+import { useColumn } from '@/platform/layout';
 import { useGame } from '@/store/game';
 import { fonts } from '@/theme/fonts';
 
@@ -51,6 +52,8 @@ export default function AchievementCollection() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const desktop = useDesktop();
+  const column = useColumn();
   const { collection } = useLocalSearchParams<{ collection: string }>();
   const unlocked = useGame((s) => s.unlocked);
   const ctx = useAchievementContext();
@@ -67,10 +70,10 @@ export default function AchievementCollection() {
     if (filter === 'unlocked') return all.filter((a) => unlocked[a.id]).sort((a, b) => unlocked[b.id] - unlocked[a.id]);
     return all.filter((a) => !unlocked[a.id]).sort((a, b) => (a.hint ? 1 : 0) - (b.hint ? 1 : 0) || achievementRatio(b, ctx) - achievementRatio(a, ctx));
   }, [all, ctx, filter, unlocked]);
-  const cols = width >= 600 ? 5 : 3;
+  const cols = width >= 1000 ? 8 : width >= 600 ? 5 : 3;
 
   const header = (
-    <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 5 }}>
+    <View style={{ paddingTop: desktop ? 24 : insets.top + 8, paddingHorizontal: 5 }}>
       <Tap
         testID="achievements-back"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/trophies'))}
@@ -91,7 +94,7 @@ export default function AchievementCollection() {
       <View style={{ marginTop: 14 }}>
         <Bar value={done / all.length} color={p.gold} height={6} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 20, marginBottom: 26 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 20, marginBottom: 26, maxWidth: desktop ? 480 : undefined }}>
         {FILTERS.map((opt) => {
           const on = filter === opt.id;
           return (
@@ -115,7 +118,7 @@ export default function AchievementCollection() {
   );
 
   return (
-    <View style={{ ...COLUMN, flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
       <FlashList
         key={cols}
         data={list}
@@ -128,8 +131,8 @@ export default function AchievementCollection() {
             {filter === 'unlocked' ? tx('Aún no has conseguido ninguno', 'None unlocked yet') : tx('Los tienes todos', 'You have them all')}
           </Txt>
         }
-        contentContainerStyle={{ paddingHorizontal: GUTTER - 5, paddingBottom: insets.bottom + 24 }}
-        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ ...column, paddingHorizontal: (desktop ? 40 : GUTTER) - 5, paddingBottom: insets.bottom + 24 }}
+        showsVerticalScrollIndicator={desktop}
         renderItem={({ item }) => <Badge a={item} unlocked={!!unlocked[item.id]} ctx={ctx} onPress={() => setSelected(item)} />}
       />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg }} />

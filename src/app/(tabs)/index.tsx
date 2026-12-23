@@ -3,7 +3,7 @@ import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native
 import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 
-import { Bar, Card, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
+import { Bar, Card, Columns, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
 import { WeekStrip } from '@/components/home/week-strip';
 import { Miga } from '@/components/mascot/miga';
@@ -21,6 +21,7 @@ import { pickFolder, scanLibrary } from '@/lib/library';
 import { DEFAULT_SESSION_TARGET, SESSION_TARGETS, type SessionTarget } from '@/lib/reading-plan';
 import { personalCharsPerMin } from '@/lib/stats';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD, type Book } from '@/lib/types';
+import { useDesktop } from '@/platform/desktop';
 import { WIDE } from '@/platform/layout';
 import { pickBookFiles } from '@/platform/pick-books';
 import { useGame, useStreak } from '@/store/game';
@@ -262,6 +263,7 @@ function NextAchievement() {
 
 export default function Today() {
   const p = usePalette();
+  const desktop = useDesktop();
   const shelfCover = useWindowDimensions().width >= WIDE ? 132 : 104;
   const booksMap = useLibrary((s) => s.books);
   const folder = useLibrary((s) => s.folderUri);
@@ -276,24 +278,23 @@ export default function Today() {
   }, [booksMap]);
   const hero = current ?? suggestion;
 
-  return (
-    <Screen>
-      <Header />
-      {hero && current ? (
-        <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} />
-      ) : (
-        <>
-          <SectionTitle first>{hero ? tx('Para empezar', 'Up next') : tx('Tu biblioteca', 'Your library')}</SectionTitle>
-          {hero ? <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} /> : !folder ? <EmptyLibrary /> : (
-            <Card>
-              <Txt v="title">{Platform.OS === 'web' ? tx('Aún no hay libros', 'No books yet') : tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
-              <View style={{ height: 16 }} />
-              {Platform.OS === 'web' ? <Cta compact label={tx('Añadir libros', 'Add books')} onPress={addBooks} /> : <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />}
-            </Card>
-          )}
-        </>
+  const now = hero && current ? (
+    <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} />
+  ) : (
+    <>
+      <SectionTitle first>{hero ? tx('Para empezar', 'Up next') : tx('Tu biblioteca', 'Your library')}</SectionTitle>
+      {hero ? <NowReading key={hero.id} book={hero} charsPerMin={charsPerMin} /> : !folder ? <EmptyLibrary /> : (
+        <Card>
+          <Txt v="title">{Platform.OS === 'web' ? tx('Aún no hay libros', 'No books yet') : tx('Tu carpeta está vacía', 'Your folder is empty')}</Txt>
+          <View style={{ height: 16 }} />
+          {Platform.OS === 'web' ? <Cta compact label={tx('Añadir libros', 'Add books')} onPress={addBooks} /> : <Cta compact kind="quiet" label={tx('Cambiar carpeta', 'Change folder')} onPress={pickFolder} />}
+        </Card>
       )}
-      <View style={{ marginTop: 14 }}>
+    </>
+  );
+  const today = (
+    <>
+      <View style={{ marginTop: desktop ? (current ? 0 : 22) : 14 }}>
         <DayCard />
       </View>
       <SectionTitle
@@ -307,30 +308,51 @@ export default function Today() {
       </SectionTitle>
       <QuestsCard />
       <NextAchievement />
-      {shelf.length > 0 && (
+    </>
+  );
+  const covers = shelf.map((b) => (
+    <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ width: shelfCover, gap: 8 }}>
+      <Cover book={b} width={shelfCover} />
+      <Bar value={b.progress} height={3} />
+      <Txt v="label" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
+        {b.title}
+      </Txt>
+    </Tap>
+  ));
+  const alsoReading = shelf.length > 0 && (
+    <>
+      <SectionTitle
+        right={
+          <Tap onPress={() => router.push('/library')} style={{ minHeight: 48, justifyContent: 'center', paddingLeft: 8 }}>
+            <Txt v="label" tone="ember">
+              {tx('Ver todo', 'See all')}
+            </Txt>
+          </Tap>
+        }
+      >
+        {tx('También leyendo', 'Also reading')}
+      </SectionTitle>
+      {desktop ? (
+        // A mouse wheel does not scroll sideways.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 24 }}>{covers}</View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 16 }}>
+          {covers}
+        </ScrollView>
+      )}
+    </>
+  );
+
+  return (
+    <Screen>
+      <Header />
+      {desktop ? (
+        <Columns ratio={1.4} main={<>{now}{alsoReading}</>} side={today} />
+      ) : (
         <>
-          <SectionTitle
-            right={
-              <Tap onPress={() => router.push('/library')} style={{ minHeight: 48, justifyContent: 'center', paddingLeft: 8 }}>
-                <Txt v="label" tone="ember">
-                  {tx('Ver todo', 'See all')}
-                </Txt>
-              </Tap>
-            }
-          >
-            {tx('También leyendo', 'Also reading')}
-          </SectionTitle>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 16 }}>
-            {shelf.map((b) => (
-              <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ width: shelfCover, gap: 8 }}>
-                <Cover book={b} width={shelfCover} />
-                <Bar value={b.progress} height={3} />
-                <Txt v="label" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
-                  {b.title}
-                </Txt>
-              </Tap>
-            ))}
-          </ScrollView>
+          {now}
+          {today}
+          {alsoReading}
         </>
       )}
     </Screen>

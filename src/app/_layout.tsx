@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
@@ -12,12 +12,14 @@ import { SafeAreaListener } from 'react-native-safe-area-context';
 import { Uniwind } from 'uniwind';
 
 import { CelebrationHost } from '@/components/celebration';
+import { Sidebar } from '@/components/sidebar';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { useAppFonts } from '@/hooks/use-app-fonts';
 import { usePalette } from '@/hooks/use-palette';
 import { scanLibrary } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
 import { loadSyncState, SERVER_AVAILABLE, SERVER_REQUIRED, startAutoSync } from '@/lib/server';
+import { useDesktop } from '@/platform/desktop';
 import { booksDirectoryUri, platformReady } from '@/platform/ready';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
@@ -91,6 +93,9 @@ export default function RootLayout() {
     if (mustConnect) router.replace('/onboarding');
   }, [mustConnect]);
 
+  const onboarded = useSettings((s) => s.onboarded);
+  const sidebar = useDesktop() && onboarded && !/^\/(onboarding|reader)/.test(pathname);
+
   if (!ready) return null;
 
   const navTheme = mode === 'dark' ? DarkTheme : DefaultTheme;
@@ -104,12 +109,17 @@ export default function RootLayout() {
           <ThemeProvider value={{ ...navTheme, colors: { ...navTheme.colors, background: p.bg, card: p.bg, text: p.text, border: p.line, primary: p.ember } }}>
             <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
             <NavigationBar hidden={false} />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg }, animation: p.ink ? 'none' : 'fade' }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="onboarding" options={{ animation: p.ink ? 'none' : 'fade', gestureEnabled: false }} />
-              <Stack.Screen name="discover" options={{ animation: p.ink ? 'none' : 'fade' }} />
-              <Stack.Screen name="reader/[id]" options={{ animation: p.ink ? 'none' : 'fade' }} />
-            </Stack>
+            <View style={{ flex: 1, flexDirection: 'row' }}>
+              {sidebar && <Sidebar />}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg }, animation: p.ink ? 'none' : 'fade' }}>
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="onboarding" options={{ animation: p.ink ? 'none' : 'fade', gestureEnabled: false }} />
+                  <Stack.Screen name="discover" options={{ animation: p.ink ? 'none' : 'fade' }} />
+                  <Stack.Screen name="reader/[id]" options={{ animation: p.ink ? 'none' : 'fade' }} />
+                </Stack>
+              </View>
+            </View>
             <CelebrationHost />
           </ThemeProvider>
         </GluestackUIProvider>

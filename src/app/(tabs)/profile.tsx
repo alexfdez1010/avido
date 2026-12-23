@@ -3,7 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Linking, Platform, View } from 'react-native';
 
-import { Card, Cta, PageHeader, Screen, SectionTitle, Sheet, Stepper, Tap, Txt } from '@/components/kit';
+import { Card, Columns, Cta, PageHeader, Screen, SectionTitle, Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
 import { DailyGoalSettings } from '@/components/profile/daily-goal-settings';
 import { Row } from '@/components/profile/row';
@@ -17,6 +17,7 @@ import { scheduleReminders } from '@/lib/notifications';
 import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progress-transfer';
 import { SERVER_AVAILABLE } from '@/lib/server';
 import { showAlert } from '@/platform/alert';
+import { useDesktop } from '@/platform/desktop';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
@@ -27,6 +28,7 @@ const web = Platform.OS === 'web';
 type Appearance = 'light' | 'dark' | 'eink';
 
 export default function Profile() {
+  const desktop = useDesktop();
   const p = usePalette();
   const [active, setActive] = useState(false);
   const [transferring, setTransferring] = useState(false);
@@ -126,32 +128,9 @@ export default function Profile() {
     { id: 'eink', label: 'E-ink', Icon: Contrast },
   ];
 
-  return (
-    <Screen>
-      <PageHeader
-        title={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Tap
-              testID="profile-edit-name"
-              accessibilityRole="button"
-              accessibilityLabel={tx('Cambiar nombre de lector', 'Edit reader name')}
-              onPress={() => {
-                setNameDraft(s.name);
-                setEditingName(true);
-              }}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}
-            >
-              <Txt v="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1 }}>
-                {s.name || tx('Lector', 'Reader')}
-              </Txt>
-              <Pencil size={16} color={p.muted} />
-            </Tap>
-            <Miga size={64} active={active} interactive />
-          </View>
-        }
-      />
-
-      <SectionTitle first>{tx('Retos', 'Challenges')}</SectionTitle>
+  const goals = (
+    <>
+      <SectionTitle first={!desktop}>{tx('Retos', 'Challenges')}</SectionTitle>
       <Card style={{ paddingVertical: 6 }}>
         <DailyGoalSettings />
         <Row
@@ -160,7 +139,10 @@ export default function Profile() {
           right={<Stepper value={s.yearlyGoal} step={1} min={1} max={200} display={`${s.yearlyGoal}`} label={tx('libros al año', 'books per year')} valueMinWidth={48} onChange={(v) => s.set({ yearlyGoal: v })} />}
         />
       </Card>
-
+    </>
+  );
+  const data = (
+    <>
       {SERVER_AVAILABLE && <ServerSection />}
 
       <SectionTitle>{tx('Copia de progreso', 'Progress backup')}</SectionTitle>
@@ -171,7 +153,10 @@ export default function Profile() {
       <Txt v="caption" tone="muted" style={{ marginTop: 10 }} accessibilityLiveRegion="polite">
         {transferring ? tx('Preparando copia…', 'Preparing backup…') : tx('Posiciones, datos, logros y metas. Los archivos de libros no se incluyen.', 'Positions, stats, achievements and goals. Book files are not included.')}
       </Txt>
-
+    </>
+  );
+  const preferences = (
+    <>
       <SectionTitle>{tx('Ajustes', 'Settings')}</SectionTitle>
       <Card style={{ paddingVertical: 6, gap: 4 }}>
         <View style={{ paddingVertical: 10, gap: 10 }}>
@@ -243,12 +228,53 @@ export default function Profile() {
         )}
         <Row icon={<Vibrate size={17} color={p.soft} />} title={tx('Vibración', 'Vibration')} right={sw(s.haptics, (v) => s.set({ haptics: v }))} />
       </Card>
-
+    </>
+  );
+  const about = (
+    <>
       <SectionTitle>{tx('Acerca de Ávido', 'About Ávido')}</SectionTitle>
       <Card style={{ paddingVertical: 6 }}>
         <Row testID="privacy-policy" icon={<Shield size={17} color={p.soft} />} title={tx('Política de privacidad', 'Privacy policy')} onPress={() => openExternal(`https://avido.alejandrofernandezcamello.me/${isEs ? 'es' : 'en'}/privacy/`)} />
         <Row icon={<Mail size={17} color={p.soft} />} title={tx('Soporte', 'Support')} hint="apps_alejandro@proton.me" onPress={() => openExternal('mailto:apps_alejandro@proton.me')} />
       </Card>
+    </>
+  );
+
+  return (
+    <Screen>
+      <PageHeader
+        title={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Tap
+              testID="profile-edit-name"
+              accessibilityRole="button"
+              accessibilityLabel={tx('Cambiar nombre de lector', 'Edit reader name')}
+              onPress={() => {
+                setNameDraft(s.name);
+                setEditingName(true);
+              }}
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}
+            >
+              <Txt v="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1 }}>
+                {s.name || tx('Lector', 'Reader')}
+              </Txt>
+              <Pencil size={16} color={p.muted} />
+            </Tap>
+            <Miga size={64} active={active} interactive />
+          </View>
+        }
+      />
+
+      {desktop ? (
+        <Columns main={<>{goals}{preferences}</>} side={<>{data}{about}</>} />
+      ) : (
+        <>
+          {goals}
+          {data}
+          {preferences}
+          {about}
+        </>
+      )}
 
       <Sheet open={editingName} onClose={() => setEditingName(false)}>
         <View style={{ width: '100%', paddingTop: 8, gap: 16 }}>

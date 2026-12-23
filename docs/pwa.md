@@ -35,6 +35,10 @@ the hosting files and writes the service worker with the list of files of that b
   background and takes over at the next launch, so files of two builds never mix. Requests to
   other origins, which include every server, are left to the browser.
 - **Wide screens** centre the interface in a column (`src/platform/layout.ts`).
+- **Computers** get their own layout in the same page and build: a sidebar instead of the tab bar,
+  screens in two columns, more covers per row and sheets as centred windows. `useDesktop` in
+  `src/platform/desktop.web.ts` turns it on from 1024 px when the main pointer is a mouse or
+  trackpad, so tablets held sideways keep the touch layout. It is always off on native.
 
 ## Hosting
 

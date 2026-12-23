@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
-import { Bar, Card, Cover, PageHeader, Ring, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
+import { Bar, Card, Columns, Cover, PageHeader, Ring, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
 import { ACHIEVEMENT_ICONS } from '@/components/trophies/achievement-icons';
 import { AchievementSheet } from '@/components/trophies/achievement-sheet';
 import { Heatmap } from '@/components/trophies/heatmap';
@@ -13,6 +13,7 @@ import { levelProgress, levelTitle } from '@/game/levels';
 import { useAchievementContext } from '@/hooks/use-achievements';
 import { usePalette } from '@/hooks/use-palette';
 import { LOCALE, plural, tx } from '@/i18n';
+import { useDesktop } from '@/platform/desktop';
 import { WIDE } from '@/platform/layout';
 import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
@@ -53,6 +54,7 @@ function CollectionCard({ id, name, icon, wide }: (typeof COLLECTIONS)[number] &
 
 export default function Trophies() {
   const p = usePalette();
+  const desktop = useDesktop();
   const wide = useWindowDimensions().width >= WIDE;
   const xp = useGame((s) => s.xp);
   const unlocked = useGame((s) => s.unlocked);
@@ -84,10 +86,8 @@ export default function Trophies() {
     ? `${(totalPages / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}k`
     : `${Math.floor(totalPages)}`;
 
-  return (
-    <Screen>
-      <PageHeader title={tx('Logros', 'Trophies')} />
-
+  const level = (
+    <>
       <View style={{ marginTop: 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
           <Txt
@@ -128,7 +128,10 @@ export default function Trophies() {
           </Card>
         </>
       )}
-
+    </>
+  );
+  const collections = (
+    <>
       <SectionTitle
         right={
           <Tap testID="achievements-all" onPress={() => router.push('/achievements/all')} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', paddingLeft: 8 }}>
@@ -145,7 +148,10 @@ export default function Trophies() {
           <CollectionCard key={c.id} {...c} wide={wide} />
         ))}
       </View>
-
+    </>
+  );
+  const habit = (
+    <>
       <SectionTitle>{`${tx('Reto', 'Challenge')} ${year}`}</SectionTitle>
       <Tap onPress={() => router.push('/profile')} scale={0.99} accessibilityRole="button" accessibilityLabel={tx('Ajustar reto anual en Perfil', 'Adjust yearly challenge in Profile')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -191,6 +197,24 @@ export default function Trophies() {
         </View>
         <Heatmap weeks={wide ? 26 : 17} />
       </Card>
+    </>
+  );
+
+  return (
+    <Screen>
+      <PageHeader title={tx('Logros', 'Trophies')} />
+      {desktop ? (
+        <>
+          <Columns main={level} side={habit} />
+          {collections}
+        </>
+      ) : (
+        <>
+          {level}
+          {collections}
+          {habit}
+        </>
+      )}
 
       {finished.length > 0 && (
         <>
