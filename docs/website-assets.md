@@ -2,7 +2,8 @@
 
 The launch website uses the application's own icon and licensed typefaces. It
 loads its fonts, screenshots, sharing images and videos from this repository;
-there is no remote font service or website analytics script.
+there is no remote font service. `site/assets/analytics.js` loads Counterscale on the
+localized landing pages in production, unless Do Not Track or Global Privacy Control is on.
 
 ## Screenshots
 

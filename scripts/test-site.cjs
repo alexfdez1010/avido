@@ -143,6 +143,28 @@ test('localized landing pages load analytics once', () => {
   }
 });
 
+test('analytics runs only on the published website and respects privacy signals', () => {
+  const load = (hostname, navigator = {}) => {
+    const added = [];
+    const document = {
+      createElement: () => ({ dataset: {} }),
+      head: { appendChild: (script) => added.push(script) },
+    };
+    new Function('window', 'navigator', 'document', read('assets/analytics.js'))(
+      { location: { hostname } }, navigator, document,
+    );
+    return added;
+  };
+  const [script, ...rest] = load(production.hostname);
+  assert.equal(rest.length, 0);
+  assert.equal(script?.src, 'https://analytics.alejandrofernandezcamello.me/tracker.js');
+  assert.equal(script.dataset.siteId, 'avido.alejandrofernandezcamello.me');
+  assert.equal(load('avido.alejandrofernandezcamello.me').length, 0);
+  assert.equal(load('localhost').length, 0);
+  assert.equal(load(production.hostname, { doNotTrack: '1' }).length, 0);
+  assert.equal(load(production.hostname, { globalPrivacyControl: true }).length, 0);
+});
+
 test('sitemap and crawler instructions expose both stable language routes', () => {
   const robots = read('robots.txt');
   assert.match(robots, /User-agent:\s*\*/i);
