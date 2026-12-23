@@ -1,5 +1,6 @@
 {
   // Static hosting of the web app. There is no Worker code: only files, _headers and _redirects.
+  // Cloudflare Workers Builds deploys it on every push to main: see Hosting in docs/pwa.md.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "avido-web",
   "compatibility_date": "2026-12-01",

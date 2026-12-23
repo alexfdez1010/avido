@@ -1,4 +1,5 @@
 // The project maintainer's own server. Everybody else uses wrangler.jsonc.
+// Cloudflare Workers Builds deploys it on every push to main: see Hosting in ../docs/pwa.md.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "avido-server",
