@@ -12,11 +12,11 @@ Read a few pages, earn XP and watch your progress grow. Your books and reading h
 
 Android & web · Spanish & English · Free & open source · MIT licensed
 
-## 🎬 Meet Ávido in 33 seconds
+## 🎬 Meet Ávido in 37 seconds
 
 [![Watch the Ávido launch video in English](site/assets/video-poster-en.jpg)](https://alexfdez1010.github.io/avido/en/#film-heading)
 
-[Music and credits](site/assets/video-credits.txt).
+Turn the sound on: it is narrated. [También en español](https://alexfdez1010.github.io/avido/es/#film-heading) · [Voice, music and credits](site/assets/video-credits.txt)
 
 ## 👀 Your library, your progress
 
@@ -24,6 +24,11 @@ Android & web · Spanish & English · Free & open source · MIT licensed
   <a href="site/assets/screenshots/en/library.webp"><img src="site/assets/screenshots/en/library.webp" width="30%" alt="Your books, ready to read" /></a>
   <a href="site/assets/screenshots/en/stats.webp"><img src="site/assets/screenshots/en/stats.webp" width="30%" alt="Your reading progress at a glance" /></a>
   <a href="site/assets/screenshots/en/trophies.webp"><img src="site/assets/screenshots/en/trophies.webp" width="30%" alt="Your streak, levels and reading achievements" /></a>
+</p>
+
+<p align="center">
+  <a href="site/assets/screenshots/en/ipad-library.webp"><img src="site/assets/screenshots/en/ipad-library.webp" width="45%" alt="The library on an iPad, with four covers per row" /></a>
+  <a href="site/assets/screenshots/en/ipad-home.webp"><img src="site/assets/screenshots/en/ipad-home.webp" width="45%" alt="Today on an iPad, with the current book, goal and quests" /></a>
 </p>
 
 ## 🔥 Make the next chapter easier to start
@@ -41,7 +46,8 @@ Android & web · Spanish & English · Free & open source · MIT licensed
 - **Read on e-ink** — A monochrome mode, reduced motion and tap-to-turn pages suit Android e-ink devices.
 - **Find your next classic** — Browse and download from Project Gutenberg without leaving the app.
 
-The app follows your device language: Spanish (Spain) or English, with English as the fallback. Bring books without DRM, and check the copyright status of Gutenberg titles where you live. 
+The app follows your device language: Spanish (Spain) or English, with English as the fallback. Bring books without DRM, and check the copyright status of Gutenberg titles where you live.
+
 ## ☁️ The same page on every device
 
 Run your own free server on Cloudflare and your books, position, streak and achievements stay the same on your phone, tablet and computer. Turn a page on one and the others follow in a couple of seconds. What you read offline is added when you connect again.

@@ -1,30 +1,44 @@
 {
-  "capturedAt": "2026-10-17",
-  "kind": "native Android screenshot, resized only",
-  "device": "Pixel_9_Android_16",
-  "androidApi": 36,
+  "capturedAt": "2026-12-23",
+  "kind": "screenshot of the web app with representative demonstration data, resized only",
+  "engine": "Chromium, Playwright",
+  "viewport": [
+    405,
+    909
+  ],
   "sourcePixels": [
     1080,
     2424
   ],
   "publishedPixels": [
-    540,
-    1212
+    810,
+    1818
   ],
-  "package": "com.alexfdez.avido.local",
-  "version": "1.0.23",
-  "versionCode": 23,
-  "sourceCommit": "e8ed41f358287ead93c804227bab872691835de7",
-  "installedApkSha256": "6a72d4b2dd5fa39d81418626100d3ce297a500fe51b0cbaf9697bfd34f17d0bc",
+  "sourceCommit": "20aaf56520383a04db549ccb7026b225bce4540f",
   "appLanguage": "es",
   "screen": "reader",
-  "dataContext": "Isolated local QA reading progress and genuine Project Gutenberg classics; illustrative example, not user results",
+  "dataContext": "Representative demonstration history, not actual user results or evidence of habit effectiveness. Real Project Gutenberg EPUB content, metadata and covers.",
+  "fixture": {
+    "historySpanDays": 165,
+    "activeDays": 149,
+    "streakDays": 42,
+    "totalSeconds": 415800,
+    "totalPages": 5896,
+    "finished": 9,
+    "yearlyGoal": 12,
+    "unlockedAchievements": 56,
+    "level": 85
+  },
   "bookSources": [
     "https://www.gutenberg.org/ebooks/2000",
-    "https://www.gutenberg.org/ebooks/61851",
-    "https://www.gutenberg.org/ebooks/2554"
+    "https://www.gutenberg.org/ebooks/53552",
+    "https://www.gutenberg.org/ebooks/17340",
+    "https://www.gutenberg.org/ebooks/55514",
+    "https://www.gutenberg.org/ebooks/49756",
+    "https://www.gutenberg.org/ebooks/52597",
+    "https://www.gutenberg.org/ebooks/57781",
+    "https://www.gutenberg.org/ebooks/49836",
+    "https://www.gutenberg.org/ebooks/52392"
   ],
-  "processing": "cwebp quality 82, resized to width 540, no cropping, UI reconstruction or metric alteration",
-  "prompt": "Origin: real native Android reader capture in es, showing Project Gutenberg Crime and Punishment. Base QA APK provenance in this JSON. Resized only, no reconstructed UI.",
-  "createdAt": "2026-10-17T08:26:04.172Z"
+  "processing": "cwebp quality 84, resized. No cropping, painted metrics or UI reconstruction."
 }

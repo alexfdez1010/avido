@@ -19,6 +19,7 @@ npm-debug.*
 
 # Local Android verification evidence (APKs, screenshots, reports and logs)
 /artifacts/android/
+/artifacts/launch-v2/
 
 # Local Expo module build output
 modules/*/android/build/

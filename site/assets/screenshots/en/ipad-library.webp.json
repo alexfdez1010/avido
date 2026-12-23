@@ -1,0 +1,44 @@
+{
+  "capturedAt": "2026-12-23",
+  "kind": "screenshot of the web app with representative demonstration data, resized only",
+  "engine": "Chromium, Playwright",
+  "viewport": [
+    820,
+    1180
+  ],
+  "sourcePixels": [
+    1640,
+    2360
+  ],
+  "publishedPixels": [
+    1000,
+    1439
+  ],
+  "sourceCommit": "20aaf56520383a04db549ccb7026b225bce4540f",
+  "appLanguage": "en",
+  "screen": "ipad-library",
+  "dataContext": "Representative demonstration history, not actual user results or evidence of habit effectiveness. Real Project Gutenberg EPUB content, metadata and covers.",
+  "fixture": {
+    "historySpanDays": 165,
+    "activeDays": 149,
+    "streakDays": 42,
+    "totalSeconds": 415800,
+    "totalPages": 5896,
+    "finished": 8,
+    "yearlyGoal": 12,
+    "unlockedAchievements": 57,
+    "level": 85
+  },
+  "bookSources": [
+    "https://www.gutenberg.org/ebooks/64317",
+    "https://www.gutenberg.org/ebooks/1342",
+    "https://www.gutenberg.org/ebooks/174",
+    "https://www.gutenberg.org/ebooks/84",
+    "https://www.gutenberg.org/ebooks/1661",
+    "https://www.gutenberg.org/ebooks/2701",
+    "https://www.gutenberg.org/ebooks/345",
+    "https://www.gutenberg.org/ebooks/2554",
+    "https://www.gutenberg.org/ebooks/11"
+  ],
+  "processing": "cwebp quality 84, resized. No cropping, painted metrics or UI reconstruction."
+}

@@ -209,7 +209,7 @@ test('localized films give visitors control without extra subtitle overlays', ()
     assert.ok(html.match(/<video\b[^>]*\bcontrols\b/));
     assert.ok(new URL(player.poster, production).pathname.endsWith(`video-poster-${language}.jpg`));
     assert.equal(tags(html, 'track').length, 0, 'The owner requested no subtitle overlays');
-    assert.ok(html.includes('PT33S'), 'Keep the video metadata aligned with the final edit');
+    assert.ok(html.includes(language === 'es' ? 'PT39S' : 'PT37S'), 'Keep the video metadata aligned with the final edit');
     assert.doesNotMatch(html, /Ver el contenido del vídeo|Read the video transcript/);
     const video = readFileSync(path.join(siteRoot, 'assets', `avido-launch-${language}.mp4`));
     assert.equal(video.subarray(4, 8).toString(), 'ftyp');
@@ -219,7 +219,7 @@ test('localized films give visitors control without extra subtitle overlays', ()
 });
 
 
-test('each website language uses its own native app screenshots', () => {
+test('each website language uses its own app screenshots', () => {
   for (const language of languages) {
     const html = read(`${language}/index.html`);
     for (const screen of ['home', 'library', 'stats', 'trophies', 'reader', 'stats-details', 'trophies-details']) {

@@ -9,3 +9,4 @@ qa/
 check-*.json
 .raw-*.hf-transaction-*/
 work-*/
+!composition/assets/img/*.jpg

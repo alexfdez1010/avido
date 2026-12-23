@@ -6,31 +6,23 @@ there is no remote font service or website analytics script.
 
 ## Screenshots
 
-`site/assets/screenshots/es/` and `site/assets/screenshots/en/` each contain seven
-native Android captures: `home`, `library`, `stats`, `stats-details`, `trophies`,
-`trophies-details` and `reader`. Each locale was selected inside the app before
-capture. The published WebP files are resized from 1080 × 2424 to 540 × 1212;
-their interface and figures were not painted or reconstructed.
+`site/assets/screenshots/es/` and `site/assets/screenshots/en/` each contain seven phone
+captures: `home`, `library`, `stats`, `stats-details`, `trophies`, `trophies-details` and
+`reader`. They also contain two iPad captures for the README, `ipad-library` and `ipad-home`.
 
-The books contain the actual Project Gutenberg EPUB text, metadata and covers:
+They are captures of the web app, which shares its interface with the Android app, taken with
+Playwright in Chromium at 405 × 909 and 820 × 1180. The published WebP files are only resized: no
+interface or figure was painted or reconstructed. Adjacent JSON files record the commit, viewport,
+locale, demonstration data and book sources.
 
-- [Don Quijote](https://www.gutenberg.org/ebooks/2000)
-- [El crimen y el castigo](https://www.gutenberg.org/ebooks/61851)
-- [Crime and Punishment](https://www.gutenberg.org/ebooks/2554)
+The books are real Project Gutenberg EPUB files with their own text, metadata and covers. The
+Spanish shelf only has authors in the public domain in Spain. Check the rules of your country
+before reusing a cover.
 
-The reader shows Crime and Punishment in Spanish or English. Other
-screens show a representative demonstration history, calculated by the app's
-own stores and statistics: 120 days of history, a 42-day streak, 25 unlocked
-achievements and an annual goal with eight of twelve books completed. These
-figures illustrate the interface; they are not actual user results or evidence
-of habit effectiveness.
-
-The capture used the isolated local QA application, based on commit
-`e8ed41f358287ead93c804227bab872691835de7` (version 1.0.23), with a temporary
-JavaScript entrypoint that seeded the demonstration data. Production sources
-and native code were unchanged; that entrypoint is not distributed. Adjacent
-JSON files record the base APK, temporary bundle, locale and source provenance.
-The original QA APK was restored after capture.
+The history is a representative demonstration: 165 days, a 42-day streak, more than 50 achievements
+and a yearly goal of twelve books. It was computed with the app's own quests, levels and achievements
+and loaded through a local sync server. The figures illustrate the interface; they are not actual
+user results or evidence of habit effectiveness.
 
 ## Identity and fonts
 
@@ -54,13 +46,12 @@ localized Open Graph alternative text and rerun the website checks.
 
 ## Launch videos
 
-The 33-second English and Spanish MP4 files use these localized app screenshots,
-animated typography and music, with no narration. A tall portrait phone gives
-the interface most of the canvas height. There are no subtitle tracks, scene
-counters or secondary scene labels. The website uses native playback controls
-without autoplay or preloading. The README links its poster to the matching
-website player because GitHub does not reliably render repository-hosted HTML
-video elements in Markdown.
+The English (37 s) and Spanish (39 s) MP4 files are 1920 × 1080 and narrated. They combine these
+screenshots with animated typography, two illustrative photographs and music. The voices are
+synthetic, from ElevenLabs, and the photographs are AI-generated; neither shows a real person or
+customer. There are no subtitle tracks. The website uses native playback controls without autoplay
+or preloading. The README links its poster to the matching website player because GitHub does not
+reliably render repository-hosted HTML video elements in Markdown.
 
 The website groups the film and screenshot carousel in the same product showcase.
 The carousel supports touch scrolling, previous/next controls and keyboard

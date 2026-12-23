@@ -36,7 +36,7 @@ for language, lines, subtitle in [
     shot = Image.open(ASSETS / 'screenshots' / language / 'home.webp').convert('RGB')
     shot.thumbnail((245, 550))
     image.paste(shot, (878, 40))
-    provenance = 'Code-rendered Ávido launch artwork; real localized Android home screenshot; self-hosted Fraunces/Bricolage fonts; scripts/generate-social-images.py'
+    provenance = 'Code-rendered Ávido launch artwork; real localized home screenshot; self-hosted Fraunces/Bricolage fonts; scripts/generate-social-images.py'
     metadata = PngImagePlugin.PngInfo()
     metadata.add_text('Description', provenance)
     image.save(ASSETS / f'og-{language}.png', pnginfo=metadata, optimize=True)
