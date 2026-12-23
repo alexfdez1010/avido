@@ -4,6 +4,7 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import type { Block } from '@/lib/types';
 import { fonts, type ReadingFont } from '@/theme/fonts';
+import { READING_WIDTH } from '@/platform/layout';
 import { useFileUrl } from '@/platform/file-url';
 import type { ReaderTheme } from '@/theme/palette';
 
@@ -15,7 +16,7 @@ export type OnLines = (offset: number, lines: TextLine[]) => void;
 export type BlockStyle = { font: ReadingFont; size: number; lineHeight: number; margin: number; justify: boolean; indent: boolean; theme: ReaderTheme };
 
 const codeBg = (t: ReaderTheme) => (t.id === 'eink' ? 'transparent' : `${t.line}B3`);
-const MEASURE_STYLE = { width: '100%' as const, maxWidth: 680, alignSelf: 'center' as const };
+const MEASURE_STYLE = { width: '100%' as const, maxWidth: READING_WIDTH, alignSelf: 'center' as const };
 
 function Spans({ block, st, base }: { block: Block; st: BlockStyle; base: string }) {
   return (
@@ -59,7 +60,7 @@ function Img({ src, st }: { src: string; st: BlockStyle }) {
   const { width } = useWindowDimensions();
   const uri = useFileUrl(src);
   const [ratio, setRatio] = useState(1.4);
-  const w = Math.min(width, 680) - st.margin * 2;
+  const w = Math.min(width, READING_WIDTH) - st.margin * 2;
   return (
     <View style={[MEASURE_STYLE, { alignItems: 'center', marginVertical: 18 }]}>
       <Image

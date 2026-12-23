@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Check, Compass, FolderOpen, Play, Snowflake } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { Bar, Card, Cover, Cta, Flame, GUTTER, Ring, Screen, SectionTitle, Tap, Txt } from '@/components/kit';
 import { QuestsCard, useQuestSummary } from '@/components/home/quests-card';
@@ -21,6 +21,7 @@ import { pickFolder, scanLibrary } from '@/lib/library';
 import { DEFAULT_SESSION_TARGET, SESSION_TARGETS, type SessionTarget } from '@/lib/reading-plan';
 import { personalCharsPerMin } from '@/lib/stats';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD, type Book } from '@/lib/types';
+import { WIDE } from '@/platform/layout';
 import { pickBookFiles } from '@/platform/pick-books';
 import { useGame, useStreak } from '@/store/game';
 import { useLibrary } from '@/store/library';
@@ -131,6 +132,7 @@ function DayCard() {
 
 function NowReading({ book, charsPerMin }: { book: Book; charsPerMin: number }) {
   const p = usePalette();
+  const wide = useWindowDimensions().width >= WIDE;
   const [target, setTarget] = useState<SessionTarget>(DEFAULT_SESSION_TARGET);
   useFocusEffect(useCallback(() => { setTarget(DEFAULT_SESSION_TARGET); }, []));
   const totalChars = book.totalChars ?? (book.pdfPages ? book.pdfPages * CHARS_PER_PAGE : 0);
@@ -141,7 +143,7 @@ function NowReading({ book, charsPerMin }: { book: Book; charsPerMin: number }) 
   return (
     <Card style={{ padding: 16, gap: 14 }}>
       <Tap onPress={open} accessibilityRole="button" accessibilityLabel={tx(`Abrir ${book.title}`, `Open ${book.title}`)} scale={0.99} style={{ flexDirection: 'row', gap: 16 }}>
-        <Cover book={book} width={100} />
+        <Cover book={book} width={wide ? 132 : 100} />
         <View style={{ flex: 1, paddingTop: 2 }}>
           <Txt v="title" numberOfLines={3} style={{ fontSize: 21, lineHeight: 25 }}>
             {book.title}
@@ -260,6 +262,7 @@ function NextAchievement() {
 
 export default function Today() {
   const p = usePalette();
+  const shelfCover = useWindowDimensions().width >= WIDE ? 132 : 104;
   const booksMap = useLibrary((s) => s.books);
   const folder = useLibrary((s) => s.folderUri);
   const days = useGame((s) => s.days);
@@ -319,8 +322,8 @@ export default function Today() {
           </SectionTitle>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUTTER }} contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 16 }}>
             {shelf.map((b) => (
-              <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ width: 104, gap: 8 }}>
-                <Cover book={b} width={104} />
+              <Tap key={b.id} onPress={() => router.push(`/reader/${b.id}`)} style={{ width: shelfCover, gap: 8 }}>
+                <Cover book={b} width={shelfCover} />
                 <Bar value={b.progress} height={3} />
                 <Txt v="label" numberOfLines={2} style={{ fontSize: 13, lineHeight: 17 }}>
                   {b.title}

@@ -213,7 +213,7 @@ class Device {
           if (!process.dead) (fate === 'ok' && book ? resolve() : reject(new errors.ServerError('offline')));
         } });
       }) } }, globals);
-    m.engine = load('src/lib/server/engine.ts', { 'expo-crypto': crypto, 'react-native': { Platform: { OS: this.platform } }, '@/game/achievements': achievements, ...stores, './books': m.books, './client': m.client, './document': documents, './error': errors, './local': m.local, './merge': merge, './state': m.state, './token': token }, globals);
+    m.engine = load('src/lib/server/engine.ts', { 'expo-crypto': crypto, 'react-native': { Platform: { OS: this.platform } }, '@/game/achievements': achievements, ...stores, './books': m.books, './client': m.client, './covers': { syncCovers: async () => {} }, './document': documents, './error': errors, './local': m.local, './merge': merge, './state': m.state, './token': token }, globals);
     m.import = load('src/lib/progress-import.ts', { '@/platform/storage': { default: storage, __esModule: true }, ...stores, './library': appLibrary, './progress-backup': backup, './server/state': m.state }, globals);
     Object.assign(this, { library, game, settings, serverStore: server, ...m });
     // As startAutoSync does.

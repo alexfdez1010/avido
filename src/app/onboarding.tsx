@@ -13,7 +13,7 @@ import { usePalette } from '@/hooks/use-palette';
 import { pickFolder, scanLibrary } from '@/lib/library';
 import { ensurePermission, scheduleReminders } from '@/lib/notifications';
 import { SERVER_REQUIRED } from '@/lib/server';
-import { COLUMN } from '@/platform/layout';
+import { NARROW_COLUMN } from '@/platform/layout';
 import { pickBookFiles } from '@/platform/pick-books';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
@@ -223,7 +223,7 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: p.bg }}>
-      <View style={{ ...COLUMN, flex: 1, paddingTop: insets.top + 20, paddingHorizontal: 26, paddingBottom: insets.bottom + 20 }}>
+      <View style={{ ...NARROW_COLUMN, flex: 1, paddingTop: insets.top + 20, paddingHorizontal: 26, paddingBottom: insets.bottom + 20 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {steps.map((_, i) => (
             <View key={i} style={{ flex: 1, height: 3, borderRadius: 3, backgroundColor: i <= step ? p.ember : p.line }} />

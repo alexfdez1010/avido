@@ -17,7 +17,7 @@ import { clearBookCache } from '@/lib/paths';
 import { refreshFromServer } from '@/lib/server';
 import type { Book } from '@/lib/types';
 import { showAlert } from '@/platform/alert';
-import { COLUMN } from '@/platform/layout';
+import { COLUMN, WIDE } from '@/platform/layout';
 import { pickBookFiles } from '@/platform/pick-books';
 import { useGame } from '@/store/game';
 import { useLibrary, useScan } from '@/store/library';
@@ -194,8 +194,8 @@ export default function Library() {
   const [selected, setSelected] = useState<Book | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
 
-  const cols = width >= 600 ? 3 : 2;
-  const gap = 16;
+  const cols = width >= 800 ? 4 : width >= 600 ? 3 : 2;
+  const gap = width >= WIDE ? 20 : 16;
   const cw = Math.floor((width - GUTTER * 2 - gap * (cols - 1)) / cols);
 
   const all = useMemo(() => Object.values(books).filter((b) => !b.missing), [books]);
@@ -402,7 +402,8 @@ export default function Library() {
               </Tap>
             </View>
           ) : (
-            <View style={{ flex: 1, alignItems: index % cols === 0 ? 'flex-start' : index % cols === cols - 1 ? 'flex-end' : 'center', marginBottom: 24 }}>
+            // Cells are equal and covers narrower, so each one shifts a little to leave the same gap.
+            <View style={{ flex: 1, paddingLeft: ((index % cols) * gap) / cols, marginBottom: 24 }}>
               <View style={{ width: cw }}>
                 <Tap onPress={() => router.push(`/reader/${item.id}`)} onLongPress={() => setSelected(item)} delayLongPress={280}>
                   <Cover book={item} width={cw} />

@@ -1,5 +1,6 @@
 import { authorize, bearerToken, socketToken } from './auth';
 import { deleteBook, getBook, getStatus, listBooks, putBook } from './books';
+import { getCover } from './covers';
 import type { Env } from './env';
 import { proxyGutenberg } from './gutenberg';
 import { ApiError, failure, json, preflight } from './http';
@@ -65,10 +66,12 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     return getSnapshot(request, env, day);
   }
 
-  const id = /^\/v1\/books\/([^/]+)$/.exec(pathname)?.[1];
+  const [, id, cover] = /^\/v1\/books\/([^/]+)(\/cover)?$/.exec(pathname) ?? [];
   if (!id) throw new ApiError('not_found');
-  allow(method, 'GET', 'HEAD', 'PUT', 'DELETE');
+  if (cover) allow(method, 'GET');
+  else allow(method, 'GET', 'HEAD', 'PUT', 'DELETE');
   if (!/^[0-9a-f]{64}$/.test(id)) throw new ApiError('invalid');
+  if (cover) return getCover(request, env, id);
   if (method === 'PUT') return putBook(request, env, ctx, id);
   if (method === 'DELETE') return deleteBook(env, ctx, id);
   return getBook(request, env, id);

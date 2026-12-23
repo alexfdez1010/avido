@@ -21,6 +21,8 @@ export type Book = {
   title: string;
   author?: string;
   coverUri?: string;
+  /** The server looked inside the file and it has no cover. */
+  noCover?: boolean;
   hue: number;
   addedAt: number;
   firstOpenedAt?: number;

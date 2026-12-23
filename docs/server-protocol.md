@@ -31,6 +31,7 @@ Errors are JSON: `{ "error": "<code>" }` with codes `unauthorized` (401),
 | `GET /v1/books` | `{ "books": ServerBook[] }`, every book, no paging |
 | `GET`/`HEAD /v1/books/:id` | File bytes. Supports `Range`, `ETag` and `If-None-Match` |
 | `PUT /v1/books/:id` | Raw bytes. Headers `X-File-Name` (percent-encoded UTF-8) and `Content-Length`. Idempotent. Answers `201` with the `ServerBook`. Limit 95 MB, because Cloudflare caps free-plan request bodies at 100 MB |
+| `GET /v1/books/:id/cover` | Cover of an EPUB, with its `ETag`. `204` when the book has none, and `404 not_found` when there is no such book |
 | `DELETE /v1/books/:id` | `204`, also when it did not exist |
 | `GET /v1/gutenberg?url=<https url>` | Proxy for the PWA, since Project Gutenberg sends no CORS headers. Only `https://www.gutenberg.org` paths `/ebooks/…` and `/cache/epub/…`; redirects are followed only inside `gutenberg.org` |
 
@@ -40,6 +41,10 @@ The book `:id` is the lowercase hex SHA-256 of `` `${fileName}:${size}` ``, with
 exactly as in the header. The server rejects an id that does not match (`400 invalid`), and
 accepts only `.epub`, `.pdf`, `.txt`, `.md` and `.markdown`. This is the identity already
 used by the library and by progress backups, so every device computes the same id.
+
+The server takes the cover out of the stored EPUB the first time a device asks for it, keeps
+it in R2 under `covers/:id` and deletes it with the book. Devices never upload covers. They
+keep a copy of each one, so the library also shows them offline and before downloading a book.
 
 ## Sync document
 

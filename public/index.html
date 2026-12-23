@@ -22,6 +22,15 @@
       html, body { height: 100%; margin: 0; background: #0f0d0a; }
       body { overflow: hidden; }
       #root { display: flex; height: 100vh; height: 100dvh; }
+      /* Installed on an iPhone or iPad, 100% and 100dvh leave out the status bar although the page is
+         drawn behind it, so everything would end that much above the edge. 100vh is the whole screen.
+         `contain` makes fixed elements, such as sheets, follow the body and not the short viewport. */
+      @supports (-webkit-touch-callout: none) {
+        @media (display-mode: standalone), (display-mode: fullscreen) {
+          html, body, #root { height: 100vh; }
+          body { contain: layout; }
+        }
+      }
       #splash { position: fixed; inset: 0; display: grid; place-items: center; background: #0f0d0a; z-index: 1; }
     </style>
   </head>

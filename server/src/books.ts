@@ -1,4 +1,5 @@
 import { sha256Hex } from './auth';
+import { coverKey } from './covers';
 import type { Env } from './env';
 import { ApiError, contentLength, json, notModified, respond } from './http';
 import { notify } from './live';
@@ -97,7 +98,7 @@ function parseFileName(header: string | null): string {
 }
 
 export async function deleteBook(env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
-  await env.BUCKET.delete(PREFIX + id);
+  await env.BUCKET.delete([PREFIX + id, coverKey(id)]);
   ctx.waitUntil(notify(env, { type: 'books' }));
   return respond(null, 204);
 }

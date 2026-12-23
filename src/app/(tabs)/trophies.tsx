@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { Bar, Card, Cover, PageHeader, Ring, Screen, SectionTitle, StatRow, Tap, Txt } from '@/components/kit';
 import { ACHIEVEMENT_ICONS } from '@/components/trophies/achievement-icons';
@@ -13,12 +13,13 @@ import { levelProgress, levelTitle } from '@/game/levels';
 import { useAchievementContext } from '@/hooks/use-achievements';
 import { usePalette } from '@/hooks/use-palette';
 import { LOCALE, plural, tx } from '@/i18n';
+import { WIDE } from '@/platform/layout';
 import { computeStreak, useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
 import { fonts } from '@/theme/fonts';
 
-function CollectionCard({ id, name, icon }: (typeof COLLECTIONS)[number]) {
+function CollectionCard({ id, name, icon, wide }: (typeof COLLECTIONS)[number] & { wide: boolean }) {
   const p = usePalette();
   const unlocked = useGame((s) => s.unlocked);
   const list = achievementsIn(id);
@@ -31,7 +32,7 @@ function CollectionCard({ id, name, icon }: (typeof COLLECTIONS)[number]) {
       scale={0.98}
       accessibilityRole="button"
       accessibilityLabel={tx(`${name}, ${done} de ${list.length}`, `${name}, ${done} of ${list.length}`)}
-      style={{ flexBasis: '47%', flexGrow: 1, minHeight: 128, padding: 16, borderRadius: 16, backgroundColor: p.surface, borderWidth: p.ink ? 1.5 : 0, borderColor: p.text }}
+      style={{ flexBasis: wide ? '17%' : '47%', flexGrow: 1, minHeight: 128, padding: 16, borderRadius: 16, backgroundColor: p.surface, borderWidth: p.ink ? 1.5 : 0, borderColor: p.text }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Icon size={24} color={done ? p.gold : p.muted} strokeWidth={2} />
@@ -52,6 +53,7 @@ function CollectionCard({ id, name, icon }: (typeof COLLECTIONS)[number]) {
 
 export default function Trophies() {
   const p = usePalette();
+  const wide = useWindowDimensions().width >= WIDE;
   const xp = useGame((s) => s.xp);
   const unlocked = useGame((s) => s.unlocked);
   const finished = useGame((s) => s.finished);
@@ -140,7 +142,7 @@ export default function Trophies() {
       </SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {COLLECTIONS.map((c) => (
-          <CollectionCard key={c.id} {...c} />
+          <CollectionCard key={c.id} {...c} wide={wide} />
         ))}
       </View>
 
@@ -187,7 +189,7 @@ export default function Trophies() {
             ]}
           />
         </View>
-        <Heatmap />
+        <Heatmap weeks={wide ? 26 : 17} />
       </Card>
 
       {finished.length > 0 && (

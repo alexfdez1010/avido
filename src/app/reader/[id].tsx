@@ -33,7 +33,7 @@ import type { Block, Book, BookContent, Bookmark } from '@/lib/types';
 import { CHARS_PER_PAGE, FINISH_THRESHOLD } from '@/lib/types';
 import { FlashList, type FlashListRef } from '@/platform/flash-list';
 import { goBack } from '@/platform/go-back';
-import { COLUMN } from '@/platform/layout';
+import { NARROW_COLUMN, READING_WIDTH } from '@/platform/layout';
 import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, footerEmpty, useSettings } from '@/store/settings';
@@ -93,6 +93,10 @@ export function ReaderScreen() {
   const [sheet, setSheet] = useState<SheetState>('none');
   const [pdfReady, setPdfReady] = useState(false);
   const textOnly = footerEmpty(prefs.footer);
+  // Text that scrolls must end where the footer starts, or its last line cannot be read.
+  const footerSpace = footerHeight(prefs.footer) ? Math.max(insets.bottom, 8) + footerHeight(prefs.footer) : 0;
+  // Installed web apps cannot hide the clock and the battery, so nothing may scroll behind them.
+  const statusBarSpace = Platform.OS === 'web' ? insets.top : 0;
   const [pos, setPos] = useState(book?.progress ?? 0);
   const [pdfTotal, setPdfTotal] = useState(book?.pdfPages ?? 0);
   const listRef = useRef<FlashListRef<Item>>(null);
@@ -653,7 +657,7 @@ export function ReaderScreen() {
 
   if (!book) {
     return (
-      <View style={{ ...COLUMN, flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+      <View style={{ ...NARROW_COLUMN, flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
         <Txt v="title" color={theme.text}>
           {tx('Libro no encontrado', 'Book not found')}
         </Txt>
@@ -684,7 +688,7 @@ export function ReaderScreen() {
     if (textOnly && item.type !== 'block') return null;
     if (item.type === 'head')
       return (
-        <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? insets.top + 64 : 72, paddingBottom: 18 }}>
+        <View style={{ width: '100%', maxWidth: READING_WIDTH, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? insets.top - statusBarSpace + 64 : 72, paddingBottom: 18 }}>
           <Txt v="eyebrow" color={theme.accent}>
             {tx('Capítulo', 'Chapter')} {item.ch + 1} {tx('de', 'of')} {content?.chapters.length}
           </Txt>
@@ -695,7 +699,7 @@ export function ReaderScreen() {
       );
     if (item.type === 'block') return <BlockView block={item.block} st={st} first={item.i === 0} onLines={onLines} />;
     return (
-      <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : insets.bottom + 120 }}>
+      <View style={{ width: '100%', maxWidth: READING_WIDTH, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : insets.bottom + 120 }}>
         <View style={{ paddingTop: 28, alignItems: 'center' }}>
           <Txt style={{ fontFamily: 'Fraunces_900Black_Italic', fontSize: 44, color: theme.accent }}>{tx('Fin', 'The end')}</Txt>
           <View style={{ height: 20 }} />
@@ -714,7 +718,7 @@ export function ReaderScreen() {
       <StatusBar style={theme.statusBar} hidden={!chrome} animated />
       <NavigationBar hidden={textOnly && !chrome && sheet === 'none' && !error && !loading} />
       {error ? (
-        <View style={{ ...COLUMN, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+        <View style={{ ...NARROW_COLUMN, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
           <Txt v="title" color={theme.text} center>
             {tx('No se pudo abrir el libro', "Couldn't open the book")}
           </Txt>
@@ -733,21 +737,23 @@ export function ReaderScreen() {
           </Txt>
         </View>
       ) : isPdf ? (
-        <PdfReader
-          book={book}
-          theme={theme}
-          onTap={toggle}
-          onError={setError}
-          onLoad={(n) => {
-            setPdfReady(true);
-            setPdfTotal(n);
-            if (book.pdfPages !== n) updateBook(id, { pdfPages: n, totalChars: n * CHARS_PER_PAGE });
-          }}
-          onPage={(page, n) => {
-            poke();
-            record(n <= 1 ? 1 : (page - 1) / (n - 1), undefined, page);
-          }}
-        />
+        <View style={{ flex: 1, marginTop: statusBarSpace, marginBottom: footerSpace }}>
+          <PdfReader
+            book={book}
+            theme={theme}
+            onTap={toggle}
+            onError={setError}
+            onLoad={(n) => {
+              setPdfReady(true);
+              setPdfTotal(n);
+              if (book.pdfPages !== n) updateBook(id, { pdfPages: n, totalChars: n * CHARS_PER_PAGE });
+            }}
+            onPage={(page, n) => {
+              poke();
+              record(n <= 1 ? 1 : (page - 1) / (n - 1), undefined, page);
+            }}
+          />
+        </View>
       ) : paged ? (
         <PagedView
           key={`${chapter}-${jumpNonce}`}
@@ -757,7 +763,7 @@ export function ReaderScreen() {
           startAtEnd={enterAtEnd}
           bg={theme.bg}
           topPad={insets.top + 8}
-          bottomPad={footerHeight(prefs.footer) ? Math.max(insets.bottom, 8) + footerHeight(prefs.footer) + 8 : Math.max(insets.bottom, 12) + 8}
+          bottomPad={(footerSpace || Math.max(insets.bottom, 12)) + 8}
           chrome={chrome}
           layoutKey={`${prefs.font}-${prefs.size}-${prefs.lineHeight}-${prefs.margin}-${prefs.justify}-${prefs.indent}-${footerHeight(prefs.footer)}-${textOnly}`}
           onPage={onPagedPage}
@@ -779,11 +785,11 @@ export function ReaderScreen() {
         />
       ) : (
         <GestureDetector gesture={scrollGesture}>
-          <View testID="reader-scroll" style={{ flex: 1 }} onLayout={onLayout}>
+          <View testID="reader-scroll" style={{ flex: 1, marginTop: statusBarSpace, marginBottom: footerSpace }} onLayout={onLayout}>
             <FlashList
               ref={listRef}
               data={scrollItems}
-              contentContainerStyle={textOnly ? { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 12) + 8 } : undefined}
+              contentContainerStyle={textOnly ? { paddingTop: insets.top - statusBarSpace + 8, paddingBottom: Math.max(insets.bottom, 12) + 8 } : undefined}
               renderItem={renderItem}
               keyExtractor={(it) => it.key}
               getItemType={(it) => (it.type === 'block' ? it.block.k : it.type)}

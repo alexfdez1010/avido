@@ -6,7 +6,7 @@ import { tx } from '@/i18n';
 import { ensureLocalBook, errorCode, flushSync, setOpenBook, syncNow } from '@/lib/server';
 import type { ServerErrorCode } from '@/lib/server/types';
 import { goBack } from '@/platform/go-back';
-import { COLUMN } from '@/platform/layout';
+import { NARROW_COLUMN } from '@/platform/layout';
 import { useLibrary } from '@/store/library';
 import { useServer } from '@/store/server';
 import { useSettings } from '@/store/settings';
@@ -63,7 +63,7 @@ export function BookGate({ id, children }: { id: string; children: React.ReactNo
   if (ready) return children;
   return (
     <View testID="reader-waiting" style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={{ ...COLUMN, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
+      <View style={{ ...NARROW_COLUMN, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 }}>
         {problem ? (
           <>
             <Txt v="title" color={theme.text} center>{tx('No se pudo descargar el libro', "Couldn't download the book")}</Txt>

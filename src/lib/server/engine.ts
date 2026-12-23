@@ -8,6 +8,7 @@ import { useServer } from '@/store/server';
 
 import { listServerBooks, syncFiles } from './books';
 import { checkServer, normalizeServerUrl, serverFetch } from './client';
+import { syncCovers } from './covers';
 import { parseDocument } from './document';
 import { errorCode, ServerError } from './error';
 import { applyProgress, localProgress, refreshAvailability } from './local';
@@ -191,6 +192,7 @@ async function syncDocument(alive: () => boolean): Promise<void> {
 let running: Promise<void> | null = null;
 let again = false;
 let runningFiles: Promise<void> | null = null;
+let runningCovers: Promise<void> | null = null;
 export const isSendingFiles = () => !!runningFiles;
 
 function fail(error: unknown) {
@@ -208,6 +210,15 @@ function startFiles(alive: () => boolean) {
     .catch((error) => { if (alive()) fail(error); })
     .finally(() => { if (runningFiles === run) runningFiles = null; });
   runningFiles = run;
+}
+
+function startCovers(alive: () => boolean) {
+  if (runningCovers || !files) return;
+  const run: Promise<void> = syncCovers(files, alive)
+    // The library shows a drawn cover meanwhile, so this is not a problem to report.
+    .catch((error) => console.warn('Could not get the covers', error))
+    .finally(() => { if (runningCovers === run) runningCovers = null; });
+  runningCovers = run;
 }
 
 /** Resolves when no book is being sent. */
@@ -238,6 +249,7 @@ export function syncNow(): Promise<void> {
       if (!alive()) return;
       useServer.getState().set({ status: 'idle', problem: undefined, lastSyncAt: Date.now() });
       startFiles(alive);
+      startCovers(alive);
     } catch (error) {
       if (alive()) fail(error);
     }
@@ -271,6 +283,7 @@ function reset(): void {
   filesStale = true;
   running = null;
   runningFiles = null;
+  runningCovers = null;
   again = false;
 }
 

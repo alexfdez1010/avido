@@ -17,6 +17,10 @@ the hosting files and writes the service worker with the list of files of that b
 
 ## How it fits together
 
+- **Screen height**: `public/index.html` uses `100vh` in apps installed on iOS and iPadOS, where
+  `100dvh` ends a status bar too early. Browsers do not show the difference, only installed apps.
+- **Tablets**: the widths are in `src/platform/layout.ts`. Screens grow up to `APP_MAX_WIDTH` and show
+  more columns from `WIDE` on. Sheets and forms stay narrow.
 - `src/platform/` holds what the browser lacks. `web-aliases.cjs` lists the native modules that
   Metro replaces on web, so screens and stores are shared and import the usual packages.
 - **Storage** is one IndexedDB database: files, their index and the persisted stores. Files are

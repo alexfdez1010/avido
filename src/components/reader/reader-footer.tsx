@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Txt } from '@/components/kit';
 import { formatClock } from '@/lib/dates';
+import { READING_WIDTH } from '@/platform/layout';
 import type { FooterSlot, ReaderFooter as FooterPrefs } from '@/store/settings';
 import type { ReaderTheme } from '@/theme/palette';
 import { LOCALE, tx } from '@/i18n';
@@ -80,7 +81,7 @@ export function ReaderFooter({ prefs, input, theme, margin, bottomInset }: { pre
   return (
     <View testID="reader-footer" pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 8, paddingBottom: Math.max(bottomInset, 8), backgroundColor: theme.bg }}>
       {(left || right) && (
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingHorizontal: margin, paddingBottom: prefs.bar ? 6 : 0 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, width: '100%', maxWidth: READING_WIDTH, alignSelf: 'center', paddingHorizontal: margin, paddingBottom: prefs.bar ? 6 : 0 }}>
           <Txt v="mono" color={theme.muted} numberOfLines={1} style={{ fontSize: 10.5, flexShrink: 1 }}>
             {left ?? ''}
           </Txt>

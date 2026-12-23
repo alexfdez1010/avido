@@ -12,7 +12,7 @@ import {
   ActionsheetScrollView,
 } from '@/components/ui/actionsheet';
 import { usePalette } from '@/hooks/use-palette';
-import { COLUMN } from '@/platform/layout';
+import { NARROW_COLUMN } from '@/platform/layout';
 
 type Props = { open: boolean; onClose: () => void; children: React.ReactNode; bg?: string; fg?: string; scrim?: string; scroll?: boolean; maxHeight?: number | `${number}%` };
 
@@ -50,7 +50,7 @@ export function Sheet({ open, onClose, children, bg, fg, scrim, scroll, maxHeigh
           paddingHorizontal: 22,
           maxHeight,
           alignItems: 'stretch',
-          ...COLUMN,
+          ...NARROW_COLUMN,
         }}
       >
         <ActionsheetDragIndicatorWrapper>
