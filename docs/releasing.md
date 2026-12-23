@@ -2,8 +2,8 @@
 
 `.github/workflows/release-apk.yml` runs when a push to `main` changes the app,
 its assets, local native modules, config plugins, dependencies, build/check
-configuration, or the APK workflow itself. Website, README, documentation, video,
-and standalone test changes do not rebuild or republish the APK. Keep the workflow's
+configuration. Changes to the workflow itself do not. Website, README, documentation, video,
+standalone test and web-only (`*.web.ts`, `*.web.tsx`) changes do not rebuild or republish the APK. Keep the workflow's
 `paths` list updated when introducing a new build input outside those locations.
 
 To force a release without app changes, open **Actions → Build & release APK →

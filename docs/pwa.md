@@ -42,9 +42,16 @@ the hosting files and writes the service worker with the list of files of that b
 and cache rules; `web/_redirects` sends the old `/es/` and `/en/` home pages to the app. The privacy
 pages keep their addresses because the Play Store listing links to them.
 
-`.github/workflows/web.yml` builds and tests every relevant push to `main`. It deploys only when the
-repository has the secret `CLOUDFLARE_API_TOKEN` (permission to edit Workers and the DNS zone) and,
-if the token reaches several accounts, `CLOUDFLARE_ACCOUNT_ID`.
+Cloudflare deploys every push to `main` through Workers Builds, which is linked to this repository,
+so GitHub keeps no Cloudflare token. Each Worker has its own settings in **Workers & Pages > Settings
+> Build**, with builds for other branches turned off:
+
+| Setting | `avido-web` | `avido-server` (the maintainer's) |
+| --- | --- | --- |
+| Root directory | `/` | `server` |
+| Build command | `npm run web:build && node --test scripts/test-pwa.cjs` | `npm run typecheck && npm test` |
+| Deploy command | `npx wrangler@4.177.0 deploy -c web/wrangler.jsonc` | `npx wrangler deploy -c wrangler.maintainer.jsonc` |
+| Watch paths | `src/*`, `assets/*`, `modules/*`, `public/*`, `web/*`, `site/*`, `scripts/*`, `app.config.ts`, `metro.config.js`, `babel.config.js`, `package.json`, `package-lock.json` | `server/*` |
 
 The custom domain can only be created when no other DNS record uses that name. Before the first
 deploy, remove the `CNAME` that points to GitHub Pages and the custom domain in the Pages settings.

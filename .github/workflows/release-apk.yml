@@ -20,12 +20,12 @@ on:
       - 'metro.config.*'
       - 'react-native.config.*'
       - 'tailwind.config.*'
-      - 'tsconfig.json'
-      - 'eslint.config.*'
-      - '*-env.d.ts'
-      - 'uniwind-types.d.ts'
-      - '.github/workflows/release-apk.yml'
       - '.github/android-signer.sha256'
+      # Files that only the web app uses. They must come last to win over the ones above.
+      - '!src/**/*.web.ts'
+      - '!src/**/*.web.tsx'
+      - '!modules/**/*.web.ts'
+      - '!src/platform/web-aliases.cjs'
   workflow_dispatch:
 
 permissions:
