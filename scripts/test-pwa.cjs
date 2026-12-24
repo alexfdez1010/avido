@@ -120,7 +120,6 @@ test('hosting keeps hashed files and revalidates the rest', () => {
   for (const route of ['/_expo/static/*', '/assets/m/*', '/pdfjs/*']) assert.match(cache[route], /immutable/, route);
   for (const route of ['/', '/index.html', '/sw.js', '/manifest.webmanifest']) assert.equal(cache[route], 'no-cache', route);
   for (const route of ['/es', '/es/', '/en', '/en/']) assert.match(text('web/_redirects'), new RegExp(`^${route} / 302$`, 'm'));
-  assert.doesNotMatch(text('web/_redirects'), /privacy/);
 });
 
 test('web aliases exist and stay out of native', () => {
@@ -277,7 +276,7 @@ test('service worker serves the app offline and leaves the rest alone', async ()
   for (const route of ['/', '/library', '/reader/abc']) assert.equal(await sw.request(site + route, { mode: 'navigate' }), '/', route);
   assert.equal(await sw.request(`${site}/paused`, { mode: 'navigate' }), '/paused');
   assert.equal(await sw.request(`${site}/_expo/static/js/app.js`), '/_expo/static/js/app.js');
-  for (const route of ['/es/privacy/', '/en/privacy/', '/es/', '/v1/status']) assert.equal(await sw.request(site + route, { mode: 'navigate' }), undefined, route);
+  for (const route of ['/es/', '/en/', '/v1/status']) assert.equal(await sw.request(site + route, { mode: 'navigate' }), undefined, route);
   assert.equal(await sw.request('https://server.test/v1/doc'), undefined, 'server');
   assert.equal(await sw.request('https://server.test/v1/live', { headers: { upgrade: 'websocket' } }), undefined, 'live channel');
   assert.equal(await sw.request('http://localhost:8787/v1/books/a'), undefined);
@@ -304,8 +303,8 @@ test('service worker never keeps half a version', async () => {
   assert.deepEqual([...sw.stored.keys()].sort(), ['avido-app-v2', 'other']);
 });
 
-test('precache leaves out hosting files, privacy pages and PDF extras', () => {
-  for (const file of ['/sw.js', '/_headers', '/_redirects', '/index.html', '/es/privacy/index.html', '/assets/privacy.css', '/pdfjs/1.0.0/cmaps/a.bcmap']) assert.match(file, NOT_PRECACHED);
+test('precache leaves out hosting files and PDF extras', () => {
+  for (const file of ['/sw.js', '/_headers', '/_redirects', '/index.html', '/pdfjs/1.0.0/cmaps/a.bcmap']) assert.match(file, NOT_PRECACHED);
   for (const file of ['/manifest.webmanifest', '/icons/icon-192.png', '/assets/m/font.ttf', '/_expo/static/js/web/entry.js', '/pdfjs/1.0.0/pdf.min.mjs', '/pdfjs/1.0.0/pdf.worker.min.mjs', '/pdfjs/1.0.0/loader.mjs']) assert.doesNotMatch(file, NOT_PRECACHED);
 });
 
@@ -321,13 +320,5 @@ test('built site is complete', { skip: !existsSync(path.join(dist, 'sw.js')) && 
   for (const [, attributes, body] of scripts) {
     assert.equal(body.trim(), '', 'the content policy blocks inline scripts');
     assert.ok(precache.includes(/src="([^"]+)"/.exec(attributes)[1]), attributes);
-  }
-  for (const language of ['es', 'en']) {
-    const page = read(`${language}/privacy/index.html`);
-    for (const [, link] of page.matchAll(/<(?:link|img)\b[^>]*?\b(?:href|src)="([^":]+)"/g)) {
-      if (link.endsWith('/')) continue;
-      const file = link.startsWith('/') ? path.join(dist, link) : path.join(dist, language, 'privacy', link);
-      assert.ok(existsSync(file.split(/[?#]/)[0]), link);
-    }
   }
 });

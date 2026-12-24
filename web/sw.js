@@ -8,7 +8,7 @@ const CACHE = PREFIX + VERSION;
 const files = new Set(PRECACHE);
 /** Names with a hash or a version never change, so an earlier build's copy is as good as a new one. */
 const IMMUTABLE = /^\/(_expo\/static|assets\/m|pdfjs)\//;
-/** Pages of the site that are not the app, kept for the Play Store listing. */
+/** Paths the app does not answer: old addresses that redirect, and the server. */
 const OUTSIDE = /^\/(es|en|v1)(\/|$)/;
 
 async function copy(cache, path) {

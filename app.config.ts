@@ -28,9 +28,6 @@ const fontFiles = [
 const buildNumber = Number(process.env.BUILD_NUMBER ?? '1');
 const version = process.env.APP_VERSION ?? '1.0.0';
 const localQA = process.env.AVIDO_LOCAL_QA === '1';
-const playStore = process.env.AVIDO_STORE === 'play';
-
-if (localQA && playStore) throw new Error('Local QA and Play Store builds must be separate.');
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -42,9 +39,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: localQA ? 'avido-local' : 'avido',
   userInterfaceStyle: 'automatic',
   backgroundColor: '#100E0B',
-  extra: { ...config.extra, distribution: playStore ? 'play' : 'direct' },
   android: {
-    package: localQA ? 'com.alexfdez.avido.local' : playStore ? 'com.apps_alejandro.avido' : 'com.alexfdez.avido',
+    package: localQA ? 'com.alexfdez.avido.local' : 'com.alexfdez.avido',
     versionCode: buildNumber,
     adaptiveIcon: {
       backgroundColor: '#100E0B',
@@ -64,7 +60,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.SYSTEM_ALERT_WINDOW',
       // Added by expo-network for functions that the app does not use.
       'android.permission.ACCESS_WIFI_STATE',
-      ...(playStore ? ['android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE'] : []),
     ],
   },
   plugins: [

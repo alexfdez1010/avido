@@ -1,5 +1,3 @@
-import Constants from 'expo-constants';
-
 import { SERVER_REQUIRED } from './required';
 
 export { flushSync, requestSync, startAutoSync } from './auto';
@@ -10,6 +8,3 @@ export { errorCode, ServerError } from './error';
 export { setOpenBook } from './local';
 export { loadSyncState } from './state';
 export { SERVER_REQUIRED };
-
-/** Editions built without network permission cannot use a server. */
-export const SERVER_AVAILABLE = SERVER_REQUIRED || Constants.expoConfig?.extra?.distribution === 'direct';

@@ -139,7 +139,6 @@ test('localized landing pages load analytics once', () => {
   assert.equal(analyticsScripts('index.html').length, 0);
   for (const language of languages) {
     assert.equal(analyticsScripts(`${language}/index.html`).length, 1);
-    assert.equal(analyticsScripts(`${language}/privacy/index.html`).length, 0);
   }
 });
 

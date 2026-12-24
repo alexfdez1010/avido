@@ -16,7 +16,6 @@ import { usePalette } from '@/hooks/use-palette';
 import { fmtNum, plural, tx } from '@/i18n';
 import { dailyGoalForDate } from '@/lib/daily-goals';
 import { dayKey, greeting } from '@/lib/dates';
-import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { pickFolder, scanLibrary } from '@/lib/library';
 import { DEFAULT_SESSION_TARGET, SESSION_TARGETS, type SessionTarget } from '@/lib/reading-plan';
 import { personalCharsPerMin } from '@/lib/stats';
@@ -243,7 +242,7 @@ function EmptyLibrary() {
       </Txt>
       <View style={{ marginTop: 6, gap: 10 }}>
         <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />
-        {DISCOVER_ENABLED && <Cta kind="ghost" compact icon={<Compass size={16} color={p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />}
+        <Cta kind="ghost" compact icon={<Compass size={16} color={p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />
       </View>
     </Card>
   );

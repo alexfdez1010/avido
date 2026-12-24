@@ -11,7 +11,6 @@ import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
 import { LOCALE, plural, tx } from '@/i18n';
 import { formatDurationCompact } from '@/lib/dates';
-import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { deleteBook, pickFolder, scanLibrary } from '@/lib/library';
 import { clearBookCache } from '@/lib/paths';
 import { refreshFromServer } from '@/lib/server';
@@ -235,11 +234,9 @@ export default function Library() {
             >
               {libraryView === 'grid' ? <List size={18} color={p.soft} /> : <LayoutGrid size={18} color={p.soft} />}
             </Tap>
-            {DISCOVER_ENABLED && (
-              <Tap onPress={() => router.push('/discover')} accessibilityLabel={tx('Descubrir', 'Discover')} style={[iconBtn, { backgroundColor: p.emberSoft, borderColor: 'transparent' }]}>
-                <Compass size={19} color={p.ember} />
-              </Tap>
-            )}
+            <Tap onPress={() => router.push('/discover')} accessibilityLabel={tx('Descubrir', 'Discover')} style={[iconBtn, { backgroundColor: p.emberSoft, borderColor: 'transparent' }]}>
+              <Compass size={19} color={p.ember} />
+            </Tap>
           </View>
         }
       >
@@ -341,7 +338,7 @@ export default function Library() {
         {web && !q.trim() && filter === 'all' && <Cta label={tx('Añadir libros', 'Add books')} onPress={chooseBooks} />}
         {!web && folderUri && !q.trim() && filter === 'all' && <Cta kind="quiet" label={tx('Actualizar biblioteca', 'Refresh library')} onPress={refresh} />}
         {!web && !folderUri && !q.trim() && <Cta label={tx('Elegir carpeta', 'Choose folder')} onPress={pickFolder} />}
-        {DISCOVER_ENABLED && !q.trim() && filter === 'all' && <Cta kind={folderUri ? 'primary' : 'ghost'} icon={<Compass size={18} color={folderUri ? p.onEmber : p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />}
+        {!q.trim() && filter === 'all' && <Cta kind={folderUri ? 'primary' : 'ghost'} icon={<Compass size={18} color={folderUri ? p.onEmber : p.text} />} label={tx('Descubrir clásicos', 'Discover classics')} onPress={() => router.push('/discover')} />}
       </View>
     </View>
   );

@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { AlertCircle, ArrowLeft, BookOpen, Download, Search, X } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, View } from 'react-native';
@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cta, GUTTER, Tap, Txt } from '@/components/kit';
 import { Input, InputField, InputSlot } from '@/components/ui/input';
 import { usePalette } from '@/hooks/use-palette';
-import { DISCOVER_ENABLED } from '@/lib/distribution';
 import { catalogUrl, downloadFreeBook, fetchCatalog, fileNameFor, GUTENBERG_HEADERS, type FreeBook } from '@/lib/gutenberg';
 import { coverHeaders } from '@/lib/gutenberg-request';
 import { pickFolder } from '@/lib/library';
@@ -72,11 +71,7 @@ function Row({ book, status, done, onPress }: { book: FreeBook; status?: Status;
   );
 }
 
-export default function DiscoverRoute() {
-  return DISCOVER_ENABLED ? <Discover /> : <Redirect href="/(tabs)/library" />;
-}
-
-function Discover() {
+export default function Discover() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();

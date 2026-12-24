@@ -1,8 +1,7 @@
 """Generates every app icon from the Fraunces font.
 
 Run: uv run --with pillow python tools/make-icons.py
-Then refresh the images that contain the icon with scripts/prepare-play-assets.py and
-scripts/generate-social-images.py. The notification icon is not made here: it is the mascot, drawn
+Then refresh the sharing images with scripts/generate-social-images.py. The notification icon is not made here: it is the mascot, drawn
 in assets/images/notification-icon.svg.
 """
 from PIL import Image, ImageDraw, ImageFont

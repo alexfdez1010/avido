@@ -12,8 +12,7 @@ cd web && npx wrangler dev                  # serves web/dist with its real head
 node --test scripts/test-pwa.cjs            # checks; also covers web/dist when it exists
 ```
 
-`scripts/build-pwa.cjs` exports the app, copies PDF.js, copies the privacy pages from `site/`, adds
-the hosting files and writes the service worker with the list of files of that build.
+`scripts/build-pwa.cjs` exports the app, copies PDF.js, adds the hosting files and writes the service worker with the list of files of that build.
 
 ## How it fits together
 
@@ -49,8 +48,7 @@ the hosting files and writes the service worker with the list of files of that b
 ## Hosting
 
 `web/wrangler.jsonc` publishes `web/dist` as static files. `web/_headers` holds the content policy
-and cache rules; `web/_redirects` sends the old `/es/` and `/en/` home pages to the app. The privacy
-pages keep their addresses because the Play Store listing links to them.
+and cache rules; `web/_redirects` sends the old `/es/` and `/en/` home pages to the app.
 
 Cloudflare deploys every push to `main` through Workers Builds, which is linked to this repository,
 so GitHub keeps no Cloudflare token. Each Worker has its own settings in **Workers & Pages > Settings

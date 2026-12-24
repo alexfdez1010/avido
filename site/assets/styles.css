@@ -503,10 +503,6 @@ dd {
   color:#19452c;
 }
 
-.privacy .text-link {
-  margin-top:22px;
-}
-
 .install {
   display:grid;
   grid-template-columns:1.1fr 1fr;

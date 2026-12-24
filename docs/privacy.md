@@ -1,12 +1,5 @@
 # Privacy and local data
 
-Public user-facing policies are published at [Spanish](https://avido.alejandrofernandezcamello.me/es/privacy/)
-and [English](https://avido.alejandrofernandezcamello.me/en/privacy/). Their generator is
-`scripts/build-privacy.cjs`; this implementation guide complements those policies.
-The publisher is Alejandro Fernández Camello; support/privacy contact is
-`apps_alejandro@proton.me`. The intended audience is ages 16 and over.
-
-
 Ávido is built around a local reading library. The application source has no account system, advertising integration or analytics SDK, and the project runs no service that receives your reading. Syncing exists only with a server that you host yourself. On Android you can read books already on your device without a server and without using Discover.
 
 This document describes the application in this repository. It is a description of the current implementation, not a guarantee about every operating system, dependency, development tool or modified build.
@@ -30,13 +23,6 @@ Except for the token, Ávido does not add its own encryption layer to these stor
 
 The app configuration does not explicitly disable operating-system backup or device-transfer behavior. Device or cloud backups may therefore include app data depending on the platform and your settings. A selected folder can also be managed by another file provider or sync application.
 
-## Edition scope
-
-The **Google Play edition** has no Discover screen, catalogue, downloads or
-INTERNET/ACCESS_NETWORK_STATE permissions. It reads user-selected local files only.
-The UI, direct route and catalogue functions all block Discover in that edition.
-The network description below applies only to the **GitHub APK edition**.
-
 ## Your own server
 
 If you connect a [personal server](self-hosting.md), the app sends it your books of up to 95 MB, reading positions, statistics, achievements, goals and profile name, and keeps a live connection while it is open. Themes, reminders and folder access are not sent. The server runs in the Cloudflare account of whoever created it, and that person and Cloudflare can access its contents, which are not end-to-end encrypted. It stores a hash of the token and not the token. It keeps 30 daily copies of the progress. Deleting a book also deletes its file on the server. Disconnecting a device deletes nothing on the server.
@@ -45,13 +31,17 @@ If you connect an AI assistant to your server, it can read your library, progres
 
 The web app needs a server and sends Discover searches and downloads through it. Covers load directly from Project Gutenberg.
 
-## When the GitHub APK connects to the network
+## When the app connects to Project Gutenberg
 
 The optional **Discover** screen contacts Project Gutenberg directly over HTTPS. Opening it requests its catalogue; searching sends the search text and selected language; visible results load cover images; choosing a book downloads its EPUB. These requests expose the usual connection information, including the source IP address, to the receiving service. Downloads may follow redirects operated by that service. Project Gutenberg states that its access logs, including IP addresses, are retained for at most 60 days; this is not ephemeral-only processing. See its current policy for details. Opening the Project Gutenberg footer link hands the website to your browser.
 
 Ávido does not attach your local profile, XP, reading history or library database to these requests. The downloaded-book list stays local. Reading your own local books does not need this catalogue. EPUB parsing skips remote images and extracts supported embedded images locally.
 
 Project Gutenberg is an independent service with its own [privacy policy](https://www.gutenberg.org/policy/privacy_policy.html). GitHub also handles traffic when you visit the project's website, source repository, issues or release downloads. Development builds use development tooling, such as Metro, whose behavior is separate from the installed release app. No claim here means that a device makes zero network requests.
+
+## The launch website
+
+The page that presents Ávido counts visits with Counterscale, hosted on Cloudflare. It records the page, where the visit came from, campaign parameters, approximate country, and browser and device data. It sets no cookies and is off when the browser sends Do Not Track or Global Privacy Control. The app does not use it.
 
 ## Permissions and notifications
 

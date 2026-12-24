@@ -18,7 +18,7 @@ import { useAppFonts } from '@/hooks/use-app-fonts';
 import { usePalette } from '@/hooks/use-palette';
 import { scanLibrary } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
-import { loadSyncState, SERVER_AVAILABLE, SERVER_REQUIRED, startAutoSync } from '@/lib/server';
+import { loadSyncState, SERVER_REQUIRED, startAutoSync } from '@/lib/server';
 import { useDesktop } from '@/platform/desktop';
 import { booksDirectoryUri, platformReady } from '@/platform/ready';
 import { useGame } from '@/store/game';
@@ -70,7 +70,7 @@ export default function RootLayout() {
     const fixedFolder = booksDirectoryUri();
     if (fixedFolder && useLibrary.getState().folderUri !== fixedFolder) useLibrary.getState().setFolder(fixedFolder);
     if (useLibrary.getState().folderUri) scanLibrary().catch(console.warn);
-    const stopSync = SERVER_AVAILABLE ? startAutoSync() : undefined;
+    const stopSync = startAutoSync();
     scheduleReminders();
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {

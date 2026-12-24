@@ -39,8 +39,7 @@ const copy = {
     privacyTitle: 'Tu biblioteca<br><em>Tu vida privada</em>',
     privacyIntro: 'Una biblioteca necesita libros. No necesita un perfil publicitario sobre ti.',
     privacy: [['Sin cuenta.', 'Abre la app y lee. Sin registro ni inicio de sesión.'], ['Sin anuncios ni rastreadores', 'Sin interrupciones para venderte algo. Sin medir tus lecturas para hacer negocio con ellas.'], ['Progreso en tu dispositivo.', 'Tus libros, tu posición y tus logros se quedan en el dispositivo. No necesitas entregarlos a una nube para disfrutar de ellos.']],
-    privacyFine: 'Para buscar y descargar clásicos, Descubrir necesita conectarse a servicios externos. Consulta la guía si quieres conocer todos los detalles sobre datos, permisos y copias del dispositivo.',
-    privacyLink: 'Lee cómo funciona la privacidad',
+    privacyFine: 'Para buscar y descargar clásicos, Descubrir necesita conectarse a servicios externos.',
     installTitle: 'Tu próximo capítulo<br><em>empieza aquí.</em>',
     installIntro: 'La descarga es un archivo APK que se instala directamente en tu móvil Android.',
     steps: [['Descarga el APK', 'Pulsa Descargar para Android. Si el navegador te pregunta, confirma que quieres guardar avido.apk.'], ['Ábrelo e instala', 'Abre el archivo descargado. Si Android lo pide, entra en Ajustes y permite instalar desde ese navegador o gestor de archivos. Vuelve y pulsa Instalar. Puedes quitar ese permiso después.'], ['Elige tus libros', 'Abre Ávido y selecciona tu carpeta de libros. ¿Todavía no tienes ninguno? Entra en Descubrir para buscar clásicos.']],
@@ -78,8 +77,7 @@ const copy = {
     privacyTitle: 'Your library<br><em>Your private life</em>',
     privacyIntro: 'A library needs books. It doesn’t need an advertising profile of you.',
     privacy: [['No account.', 'Open the app and read. No sign-up or sign-in.'], ['No ads or trackers', 'No interruptions to sell you something. No tracking your reading to turn it into a business.'], ['Progress on your device.', 'Your books, your place and your achievements stay on your device. You don’t have to hand them to a cloud to enjoy them.']],
-    privacyFine: 'Finding and downloading classics through Discover connects to external services. The guide explains the full details of data, permissions and device backups.',
-    privacyLink: 'Read how privacy works',
+    privacyFine: 'Finding and downloading classics through Discover connects to external services.',
     installTitle: 'Your next chapter<br><em>starts here.</em>',
     installIntro: 'The download is an APK file that installs directly on your Android device.',
     steps: [['Download the APK', 'Tap Download for Android. If your browser asks, confirm that you want to save avido.apk.'], ['Open it and install', 'Open the downloaded file. If Android asks, go to Settings and allow installs from that browser or file manager. Return and tap Install. You can turn that permission off afterwards.'], ['Choose your books', 'Open Ávido and select your books folder. No books yet? Head to Discover to find a classic.']],
@@ -181,7 +179,7 @@ ${isRoot ? '<script src="./assets/language.js"></script>' : `<script src="${asse
 <div class="screenshots" id="screenshots" data-carousel-track tabindex="0" role="region" aria-roledescription="${lang === 'es' ? 'carrusel' : 'carousel'}" aria-label="${lang === 'es' ? 'Pantallas de Ávido' : 'Ávido screenshots'}">${c.gallery.map(([screen,title,description],index)=>`<figure role="group" aria-roledescription="${lang === 'es' ? 'diapositiva' : 'slide'}" aria-label="${index+1} ${lang === 'es' ? 'de' : 'of'} ${c.gallery.length}: ${title}"><a href="${assets}screenshots/${lang}/${screen}.webp" target="_blank" rel="noopener" aria-label="${lang === 'es' ? 'Ampliar captura' : 'Enlarge screenshot'}: ${title}"><img src="${assets}screenshots/${lang}/${screen}.webp" alt="${screenshotAlt[screen]}" width="540" height="1212" decoding="sync"></a><figcaption><h3>${title}</h3><p>${description}</p></figcaption></figure>`).join('')}</div>
 <p class="sr-only" data-carousel-status data-label="${lang === 'es' ? 'Capturas {start} a {end} de {total}' : 'Screenshots {start} to {end} of {total}'}" aria-live="polite" aria-atomic="true"></p>
 </div></div></section>
-<section id="privacy" class="privacy section"><div class="wrap privacy-layout"><div><h2>${c.privacyTitle}</h2><p class="privacy-intro">${c.privacyIntro}</p></div><div><dl>${c.privacy.map(([h,p])=>`<div><dt>${h}</dt><dd>${p}</dd></div>`).join('')}</dl><p class="privacy-fine">${c.privacyFine}</p><a class="text-link" href="${prefix}${lang}/privacy/">${c.privacyLink} ${arrow}</a></div></div></section>
+<section id="privacy" class="privacy section"><div class="wrap privacy-layout"><div><h2>${c.privacyTitle}</h2><p class="privacy-intro">${c.privacyIntro}</p></div><div><dl>${c.privacy.map(([h,p])=>`<div><dt>${h}</dt><dd>${p}</dd></div>`).join('')}</dl><p class="privacy-fine">${c.privacyFine}</p></div></div></section>
 <section id="install" class="install wrap section"><div class="install-heading"><h2>${c.installTitle}</h2><p>${c.installIntro}</p>${button}<a class="text-link release-link" href="${repo}/releases/latest">${c.releaseLink} ${arrow}</a><a class="text-link release-link obtainium-link" href="${obtainium}">${c.obtainium} ${arrow}</a><p class="obtainium-hint">${c.obtainiumHint}</p><a class="text-link release-link" href="${repo}/releases/latest/download/SHA256SUMS.txt">${c.checksum}</a></div><ol class="install-steps">${c.steps.map(([h,p])=>`<li><h3>${h}</h3><p>${p}</p></li>`).join('')}</ol></section>
 <section class="faq wrap section"><h2>${c.faqTitle}</h2><div>${c.faqs.map(([q,a])=>`<details><summary>${q}<span aria-hidden="true">+</span></summary><p>${a}</p></details>`).join('')}</div></section>
 <section class="closing section-dark"><div class="wrap"><h2>${c.closing}</h2>${button}</div></section>
@@ -200,4 +198,3 @@ fs.writeFileSync(path.join(root,'robots.txt'),`User-agent: *\nAllow: /\nSitemap:
 fs.writeFileSync(path.join(root,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${['','es/','en/'].map(route=>`  <url><loc>${origin}${route}</loc>${['es','en'].map(lang=>`<xhtml:link rel="alternate" hreflang="${lang}" href="${origin}${lang}/"/>`).join('')}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}"/></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(root,'.nojekyll'),'');
 console.log('Built static English and Spanish launch pages.');
-require('./build-privacy.cjs');

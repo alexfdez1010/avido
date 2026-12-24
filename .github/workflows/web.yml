@@ -10,8 +10,6 @@ on:
       - 'modules/**'
       - 'public/**'
       - 'web/**'
-      - 'site/**/privacy/**'
-      - 'site/assets/**'
       - 'scripts/build-pwa.cjs'
       - 'scripts/test-pwa.cjs'
       - 'app.config.ts'

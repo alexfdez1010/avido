@@ -1,7 +1,7 @@
-import { Bell, BookMarked, Clock, Contrast, Download, FolderOpen, Mail, Moon, Pencil, Shield, Sun, Upload, Vibrate } from 'lucide-react-native';
+import { Bell, BookMarked, Clock, Contrast, Download, FolderOpen, Moon, Pencil, Sun, Upload, Vibrate } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Linking, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { Card, Columns, Cta, PageHeader, Screen, SectionTitle, Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { Miga } from '@/components/mascot/miga';
@@ -11,11 +11,10 @@ import { ServerSection } from '@/components/profile/server-section';
 import { Input, InputField } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { usePalette } from '@/hooks/use-palette';
-import { isEs, LOCALE, plural, tx } from '@/i18n';
+import { LOCALE, plural, tx } from '@/i18n';
 import { pickFolder } from '@/lib/library';
 import { scheduleReminders } from '@/lib/notifications';
 import { exportProgress, importProgress, pickProgressBackup } from '@/lib/progress-transfer';
-import { SERVER_AVAILABLE } from '@/lib/server';
 import { showAlert } from '@/platform/alert';
 import { useDesktop } from '@/platform/desktop';
 import { useLibrary } from '@/store/library';
@@ -34,13 +33,6 @@ export default function Profile() {
   const [transferring, setTransferring] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
-  const openExternal = async (url: string) => {
-    try {
-      await Linking.openURL(url);
-    } catch {
-      showAlert(tx('No se pudo abrir el enlace', 'Could not open the link'), url);
-    }
-  };
   const transferError = () => showAlert(
     tx('No se pudo completar la copia', 'Could not complete the backup'),
     tx('Comprueba que el archivo sea una copia de Ávido válida y que haya espacio disponible. Tus datos actuales se conservan si el archivo no es válido.', 'Check that the file is a valid Ávido backup and that storage is available. Invalid files leave your current data unchanged.')
@@ -143,7 +135,7 @@ export default function Profile() {
   );
   const data = (
     <>
-      {SERVER_AVAILABLE && <ServerSection />}
+      <ServerSection />
 
       <SectionTitle>{tx('Copia de progreso', 'Progress backup')}</SectionTitle>
       <Card style={{ paddingVertical: 6 }}>
@@ -230,16 +222,6 @@ export default function Profile() {
       </Card>
     </>
   );
-  const about = (
-    <>
-      <SectionTitle>{tx('Acerca de Ávido', 'About Ávido')}</SectionTitle>
-      <Card style={{ paddingVertical: 6 }}>
-        <Row testID="privacy-policy" icon={<Shield size={17} color={p.soft} />} title={tx('Política de privacidad', 'Privacy policy')} onPress={() => openExternal(`https://avido.alejandrofernandezcamello.me/${isEs ? 'es' : 'en'}/privacy/`)} />
-        <Row icon={<Mail size={17} color={p.soft} />} title={tx('Soporte', 'Support')} hint="apps_alejandro@proton.me" onPress={() => openExternal('mailto:apps_alejandro@proton.me')} />
-      </Card>
-    </>
-  );
-
   return (
     <Screen>
       <PageHeader
@@ -266,13 +248,12 @@ export default function Profile() {
       />
 
       {desktop ? (
-        <Columns main={<>{goals}{preferences}</>} side={<>{data}{about}</>} />
+        <Columns main={<>{goals}{preferences}</>} side={data} />
       ) : (
         <>
           {goals}
           {data}
           {preferences}
-          {about}
         </>
       )}
 

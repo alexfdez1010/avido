@@ -5,12 +5,11 @@ import { useLibrary } from '@/store/library';
 
 import { findAll, localName, parseXml, textOf } from './html';
 import { scanLibrary } from './library';
-import { DISCOVER_ENABLED } from './distribution';
 import { downloadGutenberg, fetchGutenberg } from './gutenberg-request';
 
 const SITE = 'https://www.gutenberg.org';
 export const GUTENBERG_HEADERS = {
-  'User-Agent': 'Avido/1.0 (+https://avido.alejandrofernandezcamello.me; apps_alejandro@proton.me)',
+  'User-Agent': 'Avido/1.0 (+https://avido.alejandrofernandezcamello.me)',
 };
 
 export type FreeBook = {
@@ -38,7 +37,6 @@ function cleanTitle(raw: string): string {
 }
 
 export async function fetchCatalog(url: string, signal?: AbortSignal): Promise<FreePage> {
-  if (!DISCOVER_ENABLED) throw new Error('The external catalogue is unavailable in this edition.');
   const res = await fetchGutenberg(url, { signal, headers: { ...GUTENBERG_HEADERS, Accept: 'application/atom+xml' } });
   if (!res.ok) throw new Error(`Catalog request failed with ${res.status}`);
   const doc = parseXml(await res.text());
@@ -77,7 +75,6 @@ export function fileNameFor(book: FreeBook): string {
 
 /** Downloads the EPUB into the user's books folder and returns the library id of the new book. */
 export async function downloadFreeBook(book: FreeBook): Promise<string | undefined> {
-  if (!DISCOVER_ENABLED) throw new Error('External book downloads are unavailable in this edition.');
   const { folderUri } = useLibrary.getState();
   if (!folderUri) throw new Error('No books folder selected');
   const tmpDir = new Directory(Paths.cache, 'downloads');

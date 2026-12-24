@@ -1,6 +1,6 @@
 /**
- * Builds the web app into web/dist: exports the Expo project, adds PDF.js, the privacy pages that
- * the Play Store links to and the hosting files, and writes the service worker.
+ * Builds the web app into web/dist: exports the Expo project, adds PDF.js and the hosting
+ * files, and writes the service worker.
  *
  *   node scripts/build-pwa.cjs            full build
  *   node scripts/build-pwa.cjs --pdfjs    only copies PDF.js to public/, for `expo start --web`
@@ -12,11 +12,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'web/dist');
-const site = path.join(root, 'site');
-const LANGUAGES = ['es', 'en'];
 
 /** Files that the service worker does not keep: hosting files, and what only other sites read. */
-const NOT_PRECACHED = /^\/(sw\.js|_headers|_redirects|robots\.txt|metadata\.json|favicon\.ico|index\.html|paused\.html|\.nojekyll|(es|en)\/.*|assets\/(?!m\/).*|pdfjs\/[^/]+\/(?!pdf\.|loader).*|_expo\/(?!static\/).*|assets\/m\/expo-router\/.*)$/;
+const NOT_PRECACHED = /^\/(sw\.js|_headers|_redirects|robots\.txt|metadata\.json|favicon\.ico|index\.html|paused\.html|\.nojekyll|assets\/(?!m\/).*|pdfjs\/[^/]+\/(?!pdf\.|loader).*|_expo\/(?!static\/).*|assets\/m\/expo-router\/.*)$/;
 
 function walk(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -62,32 +60,6 @@ function moveAssets() {
   }
 }
 
-/** Copies each privacy page with exactly the local files that it uses. */
-function copyPrivacyPages() {
-  const copied = new Set();
-  const copy = (file) => {
-    if (copied.has(file)) return;
-    copied.add(file);
-    const relative = path.relative(site, file);
-    if (relative.startsWith('..')) throw new Error(`Privacy page uses a file outside the site: ${relative}`);
-    fs.mkdirSync(path.dirname(path.join(dist, relative)), { recursive: true });
-    fs.copyFileSync(file, path.join(dist, relative));
-    if (!/\.(html|css)$/.test(file)) return;
-    const source = fs.readFileSync(file, 'utf8');
-    const links = file.endsWith('.css')
-      ? [...source.matchAll(/url\(\s*['"]?([^'")\s]+)/g)]
-      : [...source.matchAll(/<(?:link|img|script)\b[^>]*?\b(?:href|src)="([^"]+)"/g)];
-    for (const [, link] of links) {
-      if (/^(?:[a-z]+:|\/\/|#)/i.test(link)) continue;
-      const clean = link.split(/[?#]/)[0];
-      const next = clean.startsWith('/') ? path.join(site, clean) : path.resolve(path.dirname(file), clean);
-      if (fs.existsSync(next) && fs.statSync(next).isFile()) copy(next);
-      else if (!clean.endsWith('/')) throw new Error(`Privacy page links to a missing file: ${link}`);
-    }
-  };
-  for (const language of LANGUAGES) copy(path.join(site, language, 'privacy/index.html'));
-}
-
 function copyHosting() {
   // Belongs to public/ in the repository.
   fs.rmSync(path.join(dist, '.gitignore'), { force: true });
@@ -116,7 +88,6 @@ if (require.main === module) {
   if (!process.argv.includes('--pdfjs')) {
     exportApp();
     moveAssets();
-    copyPrivacyPages();
     copyHosting();
     writeServiceWorker();
   }
