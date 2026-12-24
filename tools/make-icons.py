@@ -1,38 +1,80 @@
-"""Generates the app icon set from the Fraunces font. Run: python3 tools/make-icons.py"""
+"""Generates every app icon from the Fraunces font.
+
+Run: uv run --with pillow python tools/make-icons.py
+Then refresh the images that contain the icon with scripts/prepare-play-assets.py and
+scripts/generate-social-images.py. The notification icon is not made here: it is the mascot, drawn
+in assets/images/notification-icon.svg.
+"""
 from PIL import Image, ImageDraw, ImageFont
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, 'node_modules/@expo-google-fonts/fraunces/900Black_Italic/Fraunces_900Black_Italic.ttf')
-OUT = os.path.join(ROOT, 'assets/images')
 INK = (16, 14, 11, 255)
 PAPER = (243, 237, 226, 255)
 EMBER = (61, 214, 140, 255)
+WHITE = (255, 255, 255, 255)
+CLEAR = (0, 0, 0, 0)
+SAMPLES = 4
 
 
-def glyph(size, scale, color, accent, bg=None):
-    s = size * 4
-    img = Image.new('RGBA', (s, s), bg or (0, 0, 0, 0))
+def mark(s, color, accent):
+    """The letter and its accent on a square of side s, wherever they fall."""
+    img = Image.new('RGBA', (s, s), CLEAR)
     d = ImageDraw.Draw(img)
-    font = ImageFont.truetype(FONT, int(s * 0.62 * scale))
+    font = ImageFont.truetype(FONT, int(s * 0.62))
     box = d.textbbox((0, 0), 'a', font=font)
     w, h = box[2] - box[0], box[3] - box[1]
-    x = (s - w) / 2 - box[0]
-    y = (s - h) / 2 - box[1] + s * 0.07 * scale
-    d.text((x, y), 'a', font=font, fill=color)
-    cx, cy = s / 2 + s * 0.1 * scale, s / 2 - h / 2 - s * 0.075 * scale + s * 0.07 * scale
-    L, T = s * 0.16 * scale, s * 0.055 * scale
-    accent_img = Image.new('RGBA', (s, s), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(accent_img)
-    ad.rounded_rectangle((cx - L / 2, cy - T / 2, cx + L / 2, cy + T / 2), radius=T / 2, fill=accent)
-    accent_img = accent_img.rotate(38, center=(cx, cy), resample=Image.BICUBIC)
-    img.alpha_composite(accent_img)
-    return img.resize((size, size), Image.LANCZOS)
+    d.text(((s - w) / 2 - box[0], (s - h) / 2 - box[1] + s * 0.07), 'a', font=font, fill=color)
+    cx, cy = s * 0.6, s / 2 - h / 2 - s * 0.005
+    length, thick = s * 0.16, s * 0.055
+    bar = Image.new('RGBA', (s, s), CLEAR)
+    ImageDraw.Draw(bar).rounded_rectangle(
+        (cx - length / 2, cy - thick / 2, cx + length / 2, cy + thick / 2), radius=thick / 2, fill=accent)
+    img.alpha_composite(bar.rotate(38, center=(cx, cy), resample=Image.BICUBIC))
+    return img
 
 
-glyph(1024, 1.0, PAPER, EMBER, INK).save(os.path.join(OUT, 'icon.png'))
-glyph(1024, 0.62, PAPER, EMBER).save(os.path.join(OUT, 'android-icon-foreground.png'))
-glyph(1024, 0.62, (255, 255, 255, 255), (255, 255, 255, 255)).save(os.path.join(OUT, 'android-icon-monochrome.png'))
-glyph(512, 0.9, PAPER, EMBER).save(os.path.join(OUT, 'splash-icon.png'))
-glyph(96, 1.0, (255, 255, 255, 255), (255, 255, 255, 255)).save(os.path.join(OUT, 'notification-icon.png'))
-glyph(48, 1.0, PAPER, EMBER, INK).save(os.path.join(OUT, 'favicon.png'))
+def centre(img):
+    """The point that looks like the middle of the mark.
+
+    The accent is thin and the letter heavy, so the middle of the box leaves the letter low and the
+    centre of mass leaves the accent high. The point halfway between them looks centred.
+    """
+    alpha = img.getchannel('A')
+    left, top, right, bottom = alpha.point(lambda v: 255 if v > 127 else 0).getbbox()
+    columns = alpha.resize((alpha.width, 1), Image.BOX).convert('F').tobytes('raw', 'F')
+    rows = alpha.resize((1, alpha.height), Image.BOX).convert('F').tobytes('raw', 'F')
+
+    def mass(raw):
+        values = memoryview(raw).cast('f')
+        return sum((i + 0.5) * v for i, v in enumerate(values)) / sum(values)
+
+    return ((left + right) / 2 + mass(columns)) / 2, ((top + bottom) / 2 + mass(rows)) / 2
+
+
+def icon(path, size, scale, color=PAPER, accent=EMBER, bg=CLEAR, radius=0.0, mode='RGBA'):
+    s = size * SAMPLES
+    glyph = mark(round(s * scale), color, accent)
+    cx, cy = centre(glyph)
+    layer = Image.new('RGBA', (s, s), CLEAR)
+    # paste, unlike alpha_composite, takes a mark that is larger than the canvas.
+    layer.paste(glyph, (round(s / 2 - cx), round(s / 2 - cy)))
+    img = Image.new('RGBA', (s, s), CLEAR if radius else bg)
+    if radius:
+        ImageDraw.Draw(img).rounded_rectangle((0, 0, s - 1, s - 1), radius=s * radius, fill=bg)
+    img.alpha_composite(layer)
+    img.resize((size, size), Image.LANCZOS).convert(mode).save(os.path.join(ROOT, path), optimize=True)
+
+
+icon('assets/images/icon.png', 1024, 1.0, bg=INK)
+icon('site/assets/icon.png', 1024, 1.0, bg=INK)
+icon('assets/images/android-icon-foreground.png', 1024, 0.62)
+icon('assets/images/android-icon-monochrome.png', 1024, 0.62, WHITE, WHITE)
+icon('assets/images/splash-icon.png', 512, 0.9)
+icon('assets/images/favicon.png', 48, 1.0, bg=INK)
+icon('public/icons/splash.png', 512, 0.9)
+icon('public/icons/apple-touch-icon.png', 180, 1.35, bg=INK, mode='RGB')
+for side in (192, 512):
+    icon(f'public/icons/icon-{side}.png', side, 1.35, bg=INK, radius=0.22)
+    icon(f'public/icons/maskable-{side}.png', side, 1.0, bg=INK, mode='RGB')
