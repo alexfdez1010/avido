@@ -1,11 +1,10 @@
 import type { Env } from './env';
+import { type Attributes, type Epub, openZip, readPackage, tags } from './epub';
 import { ApiError, notModified, respond } from './http';
-import { readZip, type Zip } from './zip';
 
 const PREFIX = 'covers/';
 const BOOKS = 'books/';
 const MAX_COVER_BYTES = 8 * 1024 * 1024;
-const MAX_XML_BYTES = 4 * 1024 * 1024;
 
 export const coverKey = (id: string) => PREFIX + id;
 
@@ -38,29 +37,16 @@ type Cover = { bytes: Uint8Array; type: string };
 
 /** Undefined for damaged files too. A storage failure throws, so that it is tried again. */
 async function extract(bucket: R2Bucket, book: R2Object): Promise<Cover | undefined> {
-  const zip = await readZip(book.size, async (offset, length) => {
-    const object = await bucket.get(book.key, { range: { offset, length } });
-    if (!object) throw new ApiError('not_found');
-    return new Uint8Array(await object.arrayBuffer());
-  });
-  const path = zip && (await findCover(zip));
+  const zip = await openZip(bucket, book);
+  const epub = zip && (await readPackage(zip));
+  const path = epub && findCover(epub);
   const bytes = path ? await zip.read(path, MAX_COVER_BYTES) : undefined;
   const type = bytes && imageType(bytes);
   return bytes && type ? { bytes, type } : undefined;
 }
 
 /** Same rules as `openPackage` in src/lib/epub.ts, so every device shows the same picture. */
-async function findCover(zip: Zip): Promise<string | undefined> {
-  const text = async (path: string) => {
-    const bytes = await zip.read(path, MAX_XML_BYTES);
-    return bytes && new TextDecoder().decode(bytes).replace(/<!--[^]*?-->/g, '');
-  };
-  const container = await text('META-INF/container.xml');
-  const opfPath = container && tags(container, 'rootfile')[0]?.['full-path'];
-  const opf = opfPath && (await text(opfPath));
-  if (!opf) return undefined;
-
-  const base = opfPath.slice(0, opfPath.lastIndexOf('/') + 1);
+function findCover({ opf, base }: Epub): string | undefined {
   const items = tags(opf, 'item').filter((item) => item.id && item.href);
   const isImage = (item: Attributes) => !!item['media-type']?.startsWith('image');
   const named = tags(opf, 'meta').find((meta) => meta.name === 'cover')?.content;
@@ -70,18 +56,6 @@ async function findCover(zip: Zip): Promise<string | undefined> {
     items.find((item) => isImage(item) && /cover/i.test(`${item.id}${item.href}`));
   return found?.href && resolvePath(base, found.href);
 }
-
-type Attributes = Record<string, string | undefined>;
-
-/** Attributes of every element with that name, with or without a namespace prefix. */
-function tags(xml: string, name: string): Attributes[] {
-  return [...xml.matchAll(new RegExp(`<(?:[\\w.-]+:)?${name}(\\s[^>]*)>`, 'gi'))].map(([, inside = '']) =>
-    Object.fromEntries([...inside.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, key, a, b]) => [key, unescape(a ?? b ?? '')])),
-  );
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescape = (value: string) => value.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ENTITIES[name] ?? '');
 
 function resolvePath(base: string, href: string): string {
   let clean = href.split(/[#?]/)[0] ?? '';

@@ -23,7 +23,7 @@ export class ApiError extends Error {
 
 const BASE_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Expose-Headers': 'ETag, Content-Length, Content-Range, Accept-Ranges',
+  'Access-Control-Expose-Headers': 'ETag, Content-Length, Content-Range, Accept-Ranges, WWW-Authenticate',
   'Cache-Control': 'private, no-store',
   'Content-Security-Policy': "default-src 'none'; sandbox",
   'X-Content-Type-Options': 'nosniff',
@@ -43,9 +43,9 @@ export function failure(code: ErrorCode): Response {
 
 export function preflight(): Response {
   return respond(null, 204, {
-    'Access-Control-Allow-Methods': 'GET, HEAD, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers':
-      'Authorization, Content-Type, If-Match, If-None-Match, Range, X-File-Name',
+      'Authorization, Content-Type, If-Match, If-None-Match, Range, X-File-Name, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID',
     'Access-Control-Max-Age': '86400',
   });
 }
@@ -61,4 +61,17 @@ export function notModified(request: Request, httpEtag: string): boolean {
   const header = request.headers.get('If-None-Match');
   if (!header) return false;
   return header.split(',').some((tag) => ['*', httpEtag].includes(tag.trim().replace(/^W\//, '')));
+}
+
+/** Reads a body that must be small. A declared size is not to be trusted, so it counts too. */
+export async function readText(source: Request | Response, limit: number): Promise<string> {
+  if ((contentLength(source.headers) ?? 0) > limit) throw new ApiError('too_large');
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of source.body ?? []) {
+    size += chunk.byteLength;
+    if (size > limit) throw new ApiError('too_large');
+    chunks.push(chunk);
+  }
+  return new Blob(chunks).text();
 }

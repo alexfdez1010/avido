@@ -352,3 +352,49 @@ test('the token is never stored, sent in a document or exported', async () => {
   }
   assert.ok(world.server.history.every((body) => !body.includes('avido_secret')));
 });
+
+test('changes made by the MCP server reach the devices and lose no reading', async () => {
+  const world = new World();
+  const web = world.device();
+  const other = world.device();
+  const kept = web.addBook('Kept.epub', 10);
+  const gone = web.addBook('Gone.epub', 20);
+  const revived = web.addBook('Revived.epub', 30);
+  await connect(world, web);
+  await connect(world, other);
+  web.deleteBook(revived);
+  await sync(world, web);
+  await sync(world, other);
+  web.read(DAYS[0], 100, 1, kept);
+
+  // Same steps as server/src/library.ts: the document changes and `ops` stays.
+  const change = doc(world);
+  const add = (fileName, size) => {
+    const id = sha(`${fileName}:${size}`);
+    const addedAt = Math.max(world.now(), (change.deleted[`${fileName}:${size}`] ?? 0) + 1);
+    change.progress.books.push({ id, fileName, size, format: 'epub', title: `Title of ${fileName}`, addedAt, progress: 0, maxProgress: 0, readSeconds: 0 });
+    world.server.files.set(id, { id, fileName, size, uploadedAt: addedAt });
+    return id;
+  };
+  const added = add('Added.epub', 40);
+  add('Revived.epub', 30);
+  change.progress.books = change.progress.books.filter((book) => book.fileName !== 'Gone.epub');
+  change.deleted['Gone.epub:20'] = world.now();
+  world.server.files.delete(gone);
+  change.progress.profile.yearlyGoal = 50;
+  world.server.doc = JSON.stringify(change);
+  world.server.etag = `"v${++world.server.version}"`;
+
+  for (const device of world.devices) device.engine.invalidateFiles();
+  await converge(world);
+  for (const device of world.devices) {
+    const { books } = device.library.getState();
+    assert.deepEqual(Object.values(books).map((book) => book.fileName).sort(), ['Added.epub', 'Kept.epub', 'Revived.epub']);
+    assert.equal(books[added].title, 'Title of Added.epub');
+    assert.equal(books[added].remote, true);
+    assert.equal(device.settings.getState().yearlyGoal, 50);
+    assert.equal(seconds(device), 100);
+  }
+  assert.ok(world.server.files.has(sha('Revived.epub:30')), 'the file of a book added again stays');
+  assert.ok(!world.server.files.has(gone));
+});

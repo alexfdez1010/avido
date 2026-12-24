@@ -12,6 +12,7 @@ import { showAlert } from '@/platform/alert';
 import { useLibrary } from '@/store/library';
 import { useServer } from '@/store/server';
 
+import { McpRow } from './mcp-row';
 import { Row } from './row';
 
 function lastSync(at: number): string {
@@ -60,6 +61,7 @@ export function ServerSection() {
               onPress={status === 'unauthorized' ? () => setOpen(true) : undefined}
             />
             <Row testID="server-sync" icon={<RefreshCw size={17} color={p.soft} />} title={status === 'syncing' ? tx('Sincronizando…', 'Syncing…') : tx('Sincronizar ahora', 'Sync now')} disabled={status === 'syncing'} onPress={() => void refreshFromServer()} />
+            {status !== 'unauthorized' && <McpRow />}
             <Row testID="server-disconnect" icon={<Unplug size={17} color={p.soft} />} title={tx('Desconectar', 'Disconnect')} onPress={disconnect} />
           </>
         ) : (

@@ -35,6 +35,10 @@ Errors are JSON: `{ "error": "<code>" }` with codes `unauthorized` (401),
 | `DELETE /v1/books/:id` | `204`, also when it did not exist |
 | `GET /v1/gutenberg?url=<https url>` | Proxy for the PWA, since Project Gutenberg sends no CORS headers. Only `https://www.gutenberg.org` paths `/ebooks/…` and `/cache/epub/…`; redirects are followed only inside `gutenberg.org` |
 
+| `GET /v1/mcp` | `{ "url", "password": <boolean>, "connections": { "id", "name", "createdAt", "lastUsedAt" }[] }`. See MCP server |
+| `PUT /v1/mcp/password` | `{ "password" }`, 10 to 200 characters. `204`, or `412 conflict` when there already is one |
+| `DELETE /v1/mcp/connections/:id` | Ends the access of one assistant. `204` |
+
 `ServerBook = { id, fileName, size, uploadedAt }`, `uploadedAt` in epoch milliseconds.
 
 The book `:id` is the lowercase hex SHA-256 of `` `${fileName}:${size}` ``, with the name
@@ -100,6 +104,33 @@ notify never fails the write.
 
 Local changes are sent about two seconds after the reader stops turning pages, at least
 every 15 seconds of continuous reading, and immediately on leaving the book or the app.
+
+## MCP server
+
+`POST /mcp` serves the Model Context Protocol over Streamable HTTP, without sessions. It speaks
+version `2026-07-28` and also those that begin with `initialize`, from `2025-03-26`. The tools are
+in `server/src/mcp/tools.ts`.
+
+It never accepts the token of the devices. The server is its own OAuth 2.1 authorization server:
+discovery under `/.well-known/`, `/oauth/authorize`, `/oauth/token`, `/oauth/register` and
+`/oauth/revoke`, with PKCE and public clients only. Clients identify themselves with a metadata
+document or by registering. A registered `client_id` carries its own data, signed, so registering stores nothing.
+
+- The reader signs in with a password that is created once, either in the web app or on the sign-in
+  page, and always by whoever has the token. Without that, anybody who knew the address could claim
+  a server that has none yet.
+- `auth/password.json` in R2 keeps its PBKDF2 hash. Deleting it is the way to recover from a lost
+  password and ends every connection.
+- The `Auth` Durable Object keeps hashes of codes and tokens. Access lasts one hour and refreshing
+  90 days, with a new refresh token each time. Using an old one ends the connection. Ten wrong
+  passwords from one address, or a hundred in total, stop sign-ins for 15 minutes.
+- `/upload/<ticket>` is a link of one hour that only adds books: a page for people, and
+  `PUT /upload/<ticket>/<file name>` for programs.
+
+The MCP server changes the document as one more device, with a conditional write and the daily copy,
+and leaves `ops` as it is. It adds each book to `progress.books` because clients ignore files whose key is in
+`deleted` unless the document lists them. Statistics come from the rules of the app, which
+`npm run game` bundles into `server/src/generated/game.js`; a test fails when they are out of date.
 
 ## Protection against data loss
 

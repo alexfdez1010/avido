@@ -8,9 +8,17 @@
   // Request logs stay off: they would record what you read and when.
   "observability": { "enabled": false },
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "avido-library" }],
-  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "LIVE", "class_name": "Live" },
+      { "name": "AUTH", "class_name": "Auth" }
+    ]
+  },
   // The free plan only allows SQLite-backed classes.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Live"] },
+    { "tag": "v2", "new_sqlite_classes": ["Auth"] }
+  ]
   // To use your own domain, already on Cloudflare, add a comma above and this line:
   // "routes": [{ "pattern": "books.example.com", "custom_domain": true }]
 }

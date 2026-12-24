@@ -5,6 +5,7 @@ import { earnedAchievements } from '@/game/achievements';
 import { buildAchievementContext, type HistoryInput } from '@/game/insights';
 import { levelFromXp, levelTitle, streakMultiplier } from '@/game/levels';
 import { questsForDay } from '@/game/quests';
+import { computeStreak } from '@/game/streak';
 import type { Celebration, DayLog } from '@/game/types';
 import { emptyDay } from '@/game/types';
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
@@ -46,20 +47,6 @@ type GameState = {
 
 let cid = 0;
 const celebrationId = () => `${Date.now()}-${cid++}`;
-
-export function computeStreak(days: Record<string, DayLog>, today = new Date()): number {
-  let d = today;
-  const t = days[dayKey(d)];
-  if (!(t?.goalMet || t?.frozen)) d = addDays(d, -1);
-  let n = 0;
-  for (;;) {
-    const log = days[dayKey(d)];
-    if (!(log?.goalMet || log?.frozen)) break;
-    n++;
-    d = addDays(d, -1);
-  }
-  return n;
-}
 
 export function achievementContext(game: HistoryInput & { xp: number; bestStreak: number }, books: Record<string, Book>) {
   return buildAchievementContext(game, Object.values(books), Math.max(game.bestStreak, computeStreak(game.days)), levelFromXp(game.xp));
@@ -307,4 +294,4 @@ export function dayHistory(days: Record<string, DayLog>, count: number, end = ne
   return out;
 }
 
-export { parseDayKey };
+export { computeStreak, parseDayKey };

@@ -12,6 +12,7 @@
     "setup": "node scripts/setup.mjs",
     "token": "node scripts/token.mjs",
     "snapshot": "node scripts/snapshot.mjs",
+    "game": "node scripts/build-game.mjs",
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "bundle": "wrangler deploy --dry-run --outdir dist",
@@ -28,6 +29,9 @@
       },
       "LIVE": {
         "description": "Tells your other devices at once when something changes. It stores no data."
+      },
+      "AUTH": {
+        "description": "Remembers which AI assistants you have let into your library."
       }
     }
   },

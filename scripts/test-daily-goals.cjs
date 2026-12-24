@@ -90,6 +90,7 @@ for (let weekday = 0; weekday < 7; weekday++) test(`rewards and quests use weekd
   const questGoals = [];
   const emptyDay = () => ({ sec: 0, pages: 0, xp: 0, sessions: 0, longest: 0, newBooks: 0, chapters: 0, quests: [] });
   const goalApi = load('src/lib/daily-goals.ts', {}, Clock);
+  const dates = { dayKey: (date = new Clock()) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`, addDays: (date, n) => new Clock(date.getFullYear(), date.getMonth(), date.getDate() + n), parseDayKey() {} };
   const game = load('src/store/game.ts', {
     zustand: { create: storeFactory },
     'zustand/middleware': { persist: (init) => init },
@@ -98,7 +99,8 @@ for (let weekday = 0; weekday < 7; weekday++) test(`rewards and quests use weekd
     '@/game/levels': { levelFromXp: () => 1, levelTitle: () => 'Reader', streakMultiplier: () => 1 },
     '@/game/quests': { questsForDay: (_key, goal) => { questGoals.push(goal); return []; } },
     '@/game/types': { emptyDay },
-    '@/lib/dates': { dayKey: (date = new Clock()) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`, addDays: (date, n) => new Clock(date.getFullYear(), date.getMonth(), date.getDate() + n), parseDayKey() {} },
+    '@/game/streak': load('src/game/streak.ts', { '@/lib/dates': dates }, Clock),
+    '@/lib/dates': dates,
     '@/lib/daily-goals': goalApi,
     './library': { useLibrary: { getState: () => ({ books: {} }) } },
     './settings': { useSettings: { getState: () => settings } },

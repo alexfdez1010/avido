@@ -41,6 +41,8 @@ The network description below applies only to the **GitHub APK edition**.
 
 If you connect a [personal server](self-hosting.md), the app sends it your books of up to 95 MB, reading positions, statistics, achievements, goals and profile name, and keeps a live connection while it is open. Themes, reminders and folder access are not sent. The server runs in the Cloudflare account of whoever created it, and that person and Cloudflare can access its contents, which are not end-to-end encrypted. It stores a hash of the token and not the token. It keeps 30 daily copies of the progress. Deleting a book also deletes its file on the server. Disconnecting a device deletes nothing on the server.
 
+If you connect an AI assistant to your server, it can read your library, progress and statistics, change your goals and add or delete books, and its provider receives what it reads. The server stores a hash of the password, the name of each connected assistant and the time zone and language of the browser used to connect it.
+
 The web app needs a server and sends Discover searches and downloads through it. Covers load directly from Project Gutenberg.
 
 ## When the GitHub APK connects to the network

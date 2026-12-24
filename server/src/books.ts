@@ -5,7 +5,7 @@ import { ApiError, contentLength, json, notModified, respond } from './http';
 import { notify } from './live';
 
 const PREFIX = 'books/';
-const MAX_BOOK_BYTES = 95 * 1024 * 1024;
+export const MAX_BOOK_BYTES = 95 * 1024 * 1024;
 /** R2 keeps custom metadata in a few kilobytes. This allows any name a phone can store. */
 const MAX_ENCODED_NAME = 1900;
 
@@ -17,7 +17,7 @@ const CONTENT_TYPES: Record<string, string> = {
   markdown: 'text/markdown; charset=utf-8',
 };
 
-type ServerBook = { id: string; fileName: string; size: number; uploadedAt: number };
+export type ServerBook = { id: string; fileName: string; size: number; uploadedAt: number };
 
 export async function getStatus(env: Env): Promise<Response> {
   let books = 0;
@@ -34,7 +34,7 @@ export async function listBooks(env: Env): Promise<Response> {
 }
 
 /** R2 returns at most 1000 objects at a time, and fewer when it includes metadata. */
-async function* allBooks(bucket: R2Bucket): AsyncGenerator<ServerBook> {
+export async function* allBooks(bucket: R2Bucket): AsyncGenerator<ServerBook> {
   let cursor: string | undefined;
   do {
     const page: R2Objects = await bucket.list({ prefix: PREFIX, include: ['customMetadata'], cursor });
@@ -64,12 +64,24 @@ export async function putBook(request: Request, env: Env, ctx: ExecutionContext,
   if (size > MAX_BOOK_BYTES) throw new ApiError('too_large');
 
   const fileName = parseFileName(request.headers.get('X-File-Name'));
-  const contentType = CONTENT_TYPES[/\.([^.]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? ''];
-  if (!contentType || id !== (await sha256Hex(`${fileName}:${size}`))) throw new ApiError('invalid');
+  if (id !== (await bookId(fileName, size))) throw new ApiError('invalid');
+  const book = await storeBook(env, fileName, request.body, size);
 
+  ctx.waitUntil(notify(env, { type: 'books' }));
+  return json(book, 201);
+}
+
+export const bookId = (fileName: string, size: number) => sha256Hex(`${fileName}:${size}`);
+export const bookObjectKey = (id: string) => PREFIX + id;
+
+/** Stores a file of an exact size. The caller tells the devices. */
+export async function storeBook(env: Env, fileName: string, body: ReadableStream | Uint8Array | null, size: number): Promise<ServerBook> {
+  const contentType = CONTENT_TYPES[/\.([^.]+)$/.exec(fileName)?.[1]?.toLowerCase() ?? ''];
+  if (!contentType) throw new ApiError('invalid');
+  const id = await bookId(fileName, size);
   const key = PREFIX + id;
   const uploadedAt = Date.now();
-  const object = await env.BUCKET.put(key, request.body ?? new Uint8Array(), {
+  const object = await env.BUCKET.put(key, body ?? new Uint8Array(), {
     httpMetadata: { contentType },
     // Encoded, because not every R2 client reads non-ASCII metadata well.
     customMetadata: { fileName: encodeURIComponent(fileName), uploadedAt: String(uploadedAt) },
@@ -78,12 +90,10 @@ export async function putBook(request: Request, env: Env, ctx: ExecutionContext,
     await env.BUCKET.delete(key);
     throw new ApiError('invalid');
   }
-
-  ctx.waitUntil(notify(env, { type: 'books' }));
-  return json({ id, fileName, size, uploadedAt } satisfies ServerBook, 201);
+  return { id, fileName, size, uploadedAt };
 }
 
-function parseFileName(header: string | null): string {
+export function parseFileName(header: string | null): string {
   let name: string;
   try {
     name = decodeURIComponent(header ?? '');
@@ -97,8 +107,10 @@ function parseFileName(header: string | null): string {
   return name;
 }
 
+export const removeBookFiles = (env: Env, id: string) => env.BUCKET.delete([PREFIX + id, coverKey(id)]);
+
 export async function deleteBook(env: Env, ctx: ExecutionContext, id: string): Promise<Response> {
-  await env.BUCKET.delete([PREFIX + id, coverKey(id)]);
+  await removeBookFiles(env, id);
   ctx.waitUntil(notify(env, { type: 'books' }));
   return respond(null, 204);
 }

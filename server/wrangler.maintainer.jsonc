@@ -10,6 +10,14 @@
   "observability": { "enabled": false },
   "routes": [{ "pattern": "avido-server.alejandrofernandezcamello.me", "custom_domain": true }],
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "avido-library" }],
-  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }]
+  "durable_objects": {
+    "bindings": [
+      { "name": "LIVE", "class_name": "Live" },
+      { "name": "AUTH", "class_name": "Auth" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Live"] },
+    { "tag": "v2", "new_sqlite_classes": ["Auth"] }
+  ]
 }

@@ -55,6 +55,7 @@ Run your own free server on Cloudflare and your books, position, streak and achi
 - **It is yours** — The server lives in your Cloudflare account. Nobody else holds your library.
 - **It takes one command** — `npm run setup`, or a deploy button. Follow the [server guide](docs/self-hosting.md).
 - **One token opens it** — Each device stores it encrypted, and the server only keeps a hash.
+- **Your assistant can use it** — Connect Claude, ChatGPT or any MCP client to ask about your reading and add books.
 
 The server is optional on Android. The [web app](https://avido.alejandrofernandezcamello.me/) needs one, and you can install it from the browser.
 

@@ -5,9 +5,14 @@ import type { Env } from './env';
 import { proxyGutenberg } from './gutenberg';
 import { ApiError, failure, json, preflight } from './http';
 import { openSocket } from './live';
+import { handleMcp } from './mcp/protocol';
+import { deleteMcpConnection, getMcpSettings, putMcpPassword } from './mcp/settings';
+import { handleOAuth, isOAuthPath, MCP_PATH } from './oauth/routes';
 import { getHistory, getSnapshot, getState, putState } from './state';
+import { handleUpload, UPLOAD_PATH } from './uploads';
 
 export { Live } from './live';
+export { Auth } from './oauth/store';
 
 /** The contract is docs/server-protocol.md in the Ávido repository. */
 export default {
@@ -32,6 +37,10 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     allow(method, 'GET');
     return json({ name: 'avido-server', protocol: 1 });
   }
+  // These have their own keys. The access token of the devices does not open them.
+  if (pathname === MCP_PATH) return handleMcp(request, env, ctx);
+  if (isOAuthPath(pathname)) return handleOAuth(request, env);
+  if (pathname.startsWith(UPLOAD_PATH)) return handleUpload(request, env, ctx);
   if (!pathname.startsWith('/v1/')) throw new ApiError('not_found');
 
   if (pathname === '/v1/events') {
@@ -58,6 +67,18 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     case '/v1/gutenberg':
       allow(method, 'GET');
       return proxyGutenberg(searchParams.get('url'));
+    case '/v1/mcp':
+      allow(method, 'GET');
+      return getMcpSettings(request, env);
+    case '/v1/mcp/password':
+      allow(method, 'PUT');
+      return putMcpPassword(request, env);
+  }
+
+  const connection = /^\/v1\/mcp\/connections\/([0-9a-f-]{36})$/.exec(pathname)?.[1];
+  if (connection) {
+    allow(method, 'DELETE');
+    return deleteMcpConnection(env, connection);
   }
 
   const day = /^\/v1\/state\/history\/(\d{4}-\d{2}-\d{2})$/.exec(pathname)?.[1];

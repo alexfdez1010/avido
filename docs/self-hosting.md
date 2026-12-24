@@ -65,6 +65,22 @@ In the Android app, open **You**, tap **Connect a server** and enter the address
 
 Use the same address and token on every device. Do not share them: whoever has the token can read, change and delete your library.
 
+## Connect an AI assistant
+
+Your server is also an [MCP](https://modelcontextprotocol.io) server, so Claude, ChatGPT and other assistants can work with your library. You can ask what you finished this year, how your streak is going or when you read most, and have them add books for you. They can also change your goals and delete books.
+
+1. Open the web app, on a phone or a computer, and go to **You** > **Server** > **AI assistants**.
+2. Create a password of at least 10 characters. Each assistant asks for it when it connects.
+3. Copy the address, which is the one of your server followed by `/mcp`, and add it to your assistant. The same window shows the steps for each one.
+
+You can also skip the first two steps. If there is no password yet, the page that opens when you connect the first assistant lets you create it. It asks for your token too, so that nobody else can do it before you.
+
+The password is created once and cannot be changed from there. If you forget it, open **R2** > `avido-library` > `auth` in the Cloudflare dashboard and delete `password.json`. This disconnects every assistant, and you can then create another password.
+
+To disconnect one assistant, press the cross next to its name in **AI assistants**.
+
+What an assistant reads from your library goes to the company that runs it, under its own privacy policy. Connect only those you trust.
+
 ## Use your own domain
 
 This is optional, and the domain has to be on Cloudflare already. In the dashboard, open **Workers & Pages**, choose your server and go to **Settings** > **Domains & Routes** > **Add** > **Custom Domain**. Type an address such as `books.example.com`. After a few minutes, use it in your devices.
@@ -125,6 +141,7 @@ This cannot be undone. Export your progress first if you want to keep it, and ch
 | `R2 is not turned on` | Follow step 2 of [Before you start](#before-you-start) and run the command again |
 | `not_configured` | `TOKEN_HASH` is missing or incomplete. Paste the hash again |
 | `unauthorized` | The token is wrong. Copy it again or [replace it](#replace-the-token) |
+| `The password is not correct` ten times | Wait 15 minutes. If you forgot it, see [Connect an AI assistant](#connect-an-ai-assistant) |
 | The new address does not open | Wait a few minutes. A new address takes a while to work everywhere |
 
 To check that the server is running, open its address in a browser. You should see `avido-server`.

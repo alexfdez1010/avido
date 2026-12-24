@@ -4,7 +4,7 @@ import { notify } from './live';
 
 const STATE_KEY = 'state.json';
 const HISTORY_PREFIX = 'history/';
-const MAX_STATE_BYTES = 10 * 1024 * 1024;
+export const MAX_STATE_BYTES = 10 * 1024 * 1024;
 const MAX_SNAPSHOTS = 30;
 const JSON_TYPE = 'application/json; charset=utf-8';
 
@@ -33,19 +33,23 @@ export async function putState(request: Request, env: Env, ctx: ExecutionContext
   if (body.byteLength > MAX_STATE_BYTES) throw new ApiError('too_large');
   if (!isJsonObject(body)) throw new ApiError('invalid');
 
-  // Nothing to protect when creating the first document.
-  if (condition.has('If-Match')) await snapshotToday(env.BUCKET, condition);
-
-  // R2 checks the condition and writes atomically: null means another device got there first.
-  const stored = await env.BUCKET.put(STATE_KEY, body, {
-    onlyIf: condition,
-    httpMetadata: { contentType: JSON_TYPE },
-  });
+  const stored = await writeState(env, body, condition);
   if (!stored) throw new ApiError('conflict');
 
   ctx.waitUntil(notify(env, { type: 'state', etag: stored.httpEtag }));
   return respond(null, 204, { ETag: stored.httpEtag });
 }
+
+/** Null when another device got there first. The caller tells the devices. */
+export async function writeState(env: Env, body: ArrayBuffer | string, condition: Headers): Promise<R2Object | null> {
+  // Nothing to protect when creating the first document.
+  if (condition.has('If-Match')) await snapshotToday(env.BUCKET, condition);
+
+  // R2 checks the condition and writes atomically.
+  return env.BUCKET.put(STATE_KEY, body, { onlyIf: condition, httpMetadata: { contentType: JSON_TYPE } });
+}
+
+export const readState = (env: Env) => env.BUCKET.get(STATE_KEY);
 
 /** Accepts exactly one of `If-Match: "<etag>"` and `If-None-Match: *`. */
 function writeCondition(headers: Headers): Headers {
