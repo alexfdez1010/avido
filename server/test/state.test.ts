@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { createState, errorOf, type Server, startServer, utcDay } from './helpers.ts';
+import { createState, errorOf, rawPut, type Server, startServer, utcDay } from './helpers.ts';
 
 let server: Server;
 beforeEach(async () => { server = await startServer(); });
@@ -68,7 +68,7 @@ test('only stores JSON objects up to 10 MB', async () => {
   }
   const filled = (size: number) => `{"a":"${'x'.repeat(size - 8)}"}`;
   const limit = 10 * 1024 * 1024;
-  assert.deepEqual(await errorOf(await put(filled(limit + 1), { 'If-None-Match': '*' })), [413, 'too_large']);
+  assert.match(await rawPut(server, '/v1/state', ['If-None-Match: *', `Content-Length: ${limit + 1}`]), /^HTTP\/1.1 413[^]*too_large/);
   assert.equal((await put(filled(limit), { 'If-None-Match': '*' })).status, 204);
 });
 

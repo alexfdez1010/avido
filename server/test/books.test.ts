@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { connect } from 'node:net';
 import { after, before, test } from 'node:test';
-import { errorOf, type Server, sha256, startServer, TOKEN, uploadBook } from './helpers.ts';
+import { errorOf, rawPut, type Server, sha256, startServer, uploadBook } from './helpers.ts';
 
 let server: Server;
 before(async () => { server = await startServer(); });
@@ -86,18 +85,7 @@ test('refuses names and ids that break the contract', async () => {
   }
 });
 
-/** Sends a raw upload, to declare sizes that `fetch` would not allow. */
-function rawUpload(headers: string[], body = ''): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const socket = connect(Number(server.base.port), server.base.hostname);
-    let answer = '';
-    socket.on('data', (data) => { answer += data; });
-    socket.on('close', () => resolve(answer));
-    socket.on('error', reject);
-    socket.write([`PUT ${path} HTTP/1.1`, 'Host: x', `Authorization: Bearer ${TOKEN}`, `X-File-Name: ${encodeURIComponent(NAME)}`, 'Connection: close', ...headers, '', body].join('\r\n'));
-    setTimeout(() => socket.end(), 300);
-  });
-}
+const rawUpload = (headers: string[], body = '') => rawPut(server, path, [`X-File-Name: ${encodeURIComponent(NAME)}`, ...headers], body);
 
 test('refuses more than 95 MB before reading it, and unknown sizes', async () => {
   assert.match(await rawUpload([`Content-Length: ${95 * 1024 * 1024 + 1}`]), /^HTTP\/1.1 413[^]*too_large/);
