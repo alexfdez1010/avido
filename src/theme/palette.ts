@@ -124,3 +124,16 @@ export const readerThemes: Record<ReaderThemeId, ReaderTheme> = {
   eink: { id: 'eink', label: 'E-ink', bg: '#FFFFFF', surface: '#FFFFFF', text: '#000000', muted: '#333333', line: '#BDBDBD', accent: '#000000', statusBar: 'dark' },
   oled: { id: 'oled', label: tx('Tinta', 'Ink'), bg: '#000000', surface: '#11100E', text: '#B9B2A6', muted: '#827B70', line: '#1A1815', accent: '#2FBF78', statusBar: 'light' },
 };
+
+type ThemeChoice = { theme: ReaderThemeId; autoTheme: boolean; lightTheme: ReaderThemeId; darkTheme: ReaderThemeId };
+
+/** Theme of the page for the mode the device is in. */
+export function readerThemeFor(choice: ThemeChoice, device: string | null | undefined): ReaderTheme {
+  if (!choice.autoTheme) return readerThemes[choice.theme];
+  return readerThemes[device === 'light' ? choice.lightTheme : choice.darkTheme];
+}
+
+/** The pair to start with when the page begins to follow the device: it keeps the theme in use. */
+export function themePair({ theme, lightTheme, darkTheme }: ThemeChoice): Pick<ThemeChoice, 'lightTheme' | 'darkTheme'> {
+  return readerThemes[theme].statusBar === 'dark' ? { lightTheme: theme, darkTheme } : { lightTheme, darkTheme: theme };
+}

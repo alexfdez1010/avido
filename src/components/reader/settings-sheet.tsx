@@ -1,12 +1,13 @@
-import { ChevronDown, ChevronUp, Sun } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Moon, Sun } from 'lucide-react-native';
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, useColorScheme, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { Sheet, Stepper, Tap, Txt } from '@/components/kit';
 import { FOOTER_SLOTS, ReaderFooter } from '@/components/reader/reader-footer';
 import { SidePanel } from '@/components/reader/side-panel';
 import { Switch } from '@/components/ui/switch';
+import { useReaderTheme } from '@/hooks/use-reader-theme';
 import { LOCALE, tx } from '@/i18n';
 import { DIMMER_MAX, clampDimmer, clampFontSize } from '@/lib/reader-helpers';
 import {
@@ -22,7 +23,7 @@ import {
   type TapZoneMode,
 } from '@/store/settings';
 import { readingFonts, type ReadingFontId } from '@/theme/fonts';
-import { readerThemes, type ReaderThemeId } from '@/theme/palette';
+import { readerThemes, themePair, type ReaderTheme, type ReaderThemeId } from '@/theme/palette';
 
 function Segmented<T extends string>({
   options,
@@ -253,13 +254,97 @@ function Shortcuts({ fg, muted, line, fixedLayout }: { fg: string; muted: string
   );
 }
 
+const MODES = [
+  { id: 'light', key: 'lightTheme', Icon: Sun, label: tx('Claro', 'Light') },
+  { id: 'dark', key: 'darkTheme', Icon: Moon, label: tx('Oscuro', 'Dark') },
+] as const;
+
+function ThemeSettings({ t, docked }: { t: ReaderTheme; docked: boolean }) {
+  const r = useSettings((s) => s.reader);
+  const setReader = useSettings((s) => s.setReader);
+  const device = useColorScheme() === 'light' ? 'lightTheme' : 'darkTheme';
+  // Starts with the theme on screen, and goes back to it when the device changes.
+  const [picked, setPicked] = useState<{ device: typeof device; key: typeof device } | null>(null);
+  const editing = picked?.device === device ? picked.key : device;
+  const target = r.autoTheme ? editing : 'theme';
+  const autoLabel = tx('Cambiar con el dispositivo', 'Match the device');
+
+  return (
+    <>
+      <Txt v="eyebrow" color={t.muted} style={{ marginTop: 18 }}>
+        {tx('Tema', 'Theme')}
+      </Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+        <Txt v="label" color={t.text} style={{ flex: 1, paddingRight: 10 }}>
+          {autoLabel}
+        </Txt>
+        <Switch
+          testID="reader-theme-auto"
+          accessibilityLabel={autoLabel}
+          value={r.autoTheme}
+          onValueChange={(autoTheme) => setReader(autoTheme ? { autoTheme, ...themePair(r) } : { autoTheme, theme: t.id })}
+          trackColor={{ false: t.line, true: t.accent }}
+          thumbColor="#fff"
+        />
+      </View>
+      {r.autoTheme && (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 6 }}>
+          {MODES.map(({ id, key, Icon, label }) => {
+            const th = readerThemes[r[key]];
+            const on = key === editing;
+            return (
+              <Tap
+                testID={`reader-theme-mode-${id}`}
+                key={id}
+                onPress={() => setPicked({ device, key })}
+                feedback="select"
+                scale={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}, ${th.label}`}
+                accessibilityState={{ selected: on }}
+                style={{ flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: th.bg, borderWidth: 2, borderColor: on ? t.accent : t.line }}
+              >
+                <Icon size={18} color={th.text} />
+                <View style={{ flex: 1 }}>
+                  <Txt v="label" numberOfLines={1} color={th.text} style={{ fontSize: 13.5 }}>
+                    {label}
+                  </Txt>
+                  <Txt v="caption" numberOfLines={1} color={th.muted} style={{ fontSize: 11.5 }}>
+                    {th.label}
+                  </Txt>
+                </View>
+              </Tap>
+            );
+          })}
+        </View>
+      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+        {(Object.keys(readerThemes) as ReaderThemeId[]).map((id) => {
+          const th = readerThemes[id];
+          const on = id === r[target];
+          return (
+            <Tap testID={`reader-theme-${id}`} key={id} onPress={() => setReader({ [target]: id })} feedback="select" accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: docked ? '30%' : '31.5%', alignItems: 'center', gap: 4 }}>
+              <View style={{ width: '100%', minHeight: 44, paddingVertical: 8, borderRadius: 14, backgroundColor: th.bg, borderWidth: 2, borderColor: on ? th.accent : t.line, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: th.text }}>Aa</Txt>
+              </View>
+              <Txt v="caption" numberOfLines={1} color={on ? t.text : t.muted} style={{ fontSize: 11.5 }}>
+                {th.label}
+              </Txt>
+            </Tap>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
 export function ReaderSettingsSheet({ open, onClose, fixedLayout = false, docked = false }: { open: boolean; onClose: () => void; fixedLayout?: boolean; /** Shown next to the text instead of over it. */ docked?: boolean }) {
   const r = useSettings((s) => s.reader);
   const eink = useSettings((s) => s.eink);
   const setReader = useSettings((s) => s.setReader);
   const [footerOpen, setFooterOpen] = useState(false);
-  const t = readerThemes[r.theme];
-  const isEink = eink || r.theme === 'eink';
+  const t = useReaderTheme();
+  const isEink = eink || t.id === 'eink';
   const defaultFooter = fixedLayout ? { ...DEFAULT_FOOTER, left: 'pages' as const } : DEFAULT_FOOTER;
   const scrim = t.statusBar === 'dark' ? 'rgba(0,0,0,0.08)' : 'rgba(0,0,0,0.22)';
 
@@ -317,25 +402,7 @@ export function ReaderSettingsSheet({ open, onClose, fixedLayout = false, docked
           </>
         )}
 
-        <Txt v="eyebrow" color={t.muted} style={{ marginTop: 18 }}>
-          {tx('Tema', 'Theme')}
-        </Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-          {(Object.keys(readerThemes) as ReaderThemeId[]).map((id) => {
-            const th = readerThemes[id];
-            const on = id === r.theme;
-            return (
-              <Tap testID={`reader-theme-${id}`} key={id} onPress={() => setReader({ theme: id })} feedback="select" accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: docked ? '30%' : '31.5%', alignItems: 'center', gap: 4 }}>
-                <View style={{ width: '100%', minHeight: 44, paddingVertical: 8, borderRadius: 14, backgroundColor: th.bg, borderWidth: 2, borderColor: on ? th.accent : t.line, alignItems: 'center', justifyContent: 'center' }}>
-                  <Txt style={{ fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: th.text }}>Aa</Txt>
-                </View>
-                <Txt v="caption" numberOfLines={1} color={on ? t.text : t.muted} style={{ fontSize: 11.5 }}>
-                  {th.label}
-                </Txt>
-              </Tap>
-            );
-          })}
-        </View>
+        <ThemeSettings t={t} docked={docked} />
 
         {!fixedLayout && (
           <>

@@ -13,7 +13,12 @@ export type ReaderPrefs = {
   size: number;
   lineHeight: number;
   margin: number;
+  /** Theme of the page while `autoTheme` is off. */
   theme: ReaderThemeId;
+  /** Follow the device: one theme while it is in light mode and another in dark mode. */
+  autoTheme: boolean;
+  lightTheme: ReaderThemeId;
+  darkTheme: ReaderThemeId;
   justify: boolean;
   indent: boolean;
   volumeKeys: boolean;
@@ -104,6 +109,9 @@ export const useSettings = create<SettingsState>()(
         lineHeight: 1.62,
         margin: 24,
         theme: EINK ? 'eink' : 'night',
+        autoTheme: false,
+        lightTheme: 'paper',
+        darkTheme: 'night',
         justify: false,
         indent: false,
         volumeKeys: false,

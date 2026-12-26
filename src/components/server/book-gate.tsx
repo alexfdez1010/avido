@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Cta, Txt } from '@/components/kit';
+import { useReaderTheme } from '@/hooks/use-reader-theme';
 import { tx } from '@/i18n';
 import { ensureLocalBook, errorCode, flushSync, setOpenBook, syncNow } from '@/lib/server';
 import type { ServerErrorCode } from '@/lib/server/types';
@@ -9,8 +10,6 @@ import { goBack } from '@/platform/go-back';
 import { NARROW_COLUMN } from '@/platform/layout';
 import { useLibrary } from '@/store/library';
 import { useServer } from '@/store/server';
-import { useSettings } from '@/store/settings';
-import { readerThemes } from '@/theme/palette';
 
 import { serverMessage } from './messages';
 
@@ -29,7 +28,7 @@ function mayBeStale(): boolean {
  * mounts. Without a server the book opens at once.
  */
 export function BookGate({ id, children }: { id: string; children: React.ReactNode }) {
-  const theme = readerThemes[useSettings((s) => s.reader.theme)];
+  const theme = useReaderTheme();
   const progress = useServer((s) => s.downloading[id]);
   const [ready, setReady] = useState(() => !mayBeStale() && !useLibrary.getState().books[id]?.remote);
   const [problem, setProblem] = useState<{ code?: ServerErrorCode } | null>(null);

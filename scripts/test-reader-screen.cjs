@@ -94,6 +94,7 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/platform/reader-input': { useFullscreen: () => ({ available: true, full: false, near: false, toggle() {} }), usePageWheel() {}, useReaderShortcuts: (enabled, run) => { command = enabled ? run : undefined; } },
     '@/components/reader/desktop-bars': { DesktopTopBar: 'DesktopTopBar', DesktopBottomBar: 'DesktopBottomBar', PageArrows: 'PageArrows', TURN_SPACE: 72 },
     '@/hooks/use-reading-tracker': { useReadingTracker: (_id, enabled) => { enabledStates.push(enabled); return tracker; } },
+    '@/hooks/use-reader-theme': { useReaderTheme: () => ({ id: 'night', bg: '#000', surface: '#111', text: '#fff', muted: '#999', line: '#222', accent: '#3d8', statusBar: 'light' }) },
     '@/lib/content': { loadContent: () => loadError ? Promise.reject(new Error('Unreadable file')) : Promise.resolve(content) },
     '@/lib/daily-goals': { dailyGoalForDate: (s) => s.dailyGoalMin },
     '@/lib/dates': { dayKey: () => '2026-10-16', formatClock: String },
@@ -105,7 +106,6 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     '@/store/library': { useLibrary: (select) => select({ books: { novel: book }, ...library }) },
     '@/store/settings': { useSettings: (select) => select({ reader: prefs, setReader: (patch) => Object.assign(prefs, patch), eink: false }), footerEmpty: (footer) => footer.left === 'none' && footer.right === 'none' && !footer.bar, FONT_SIZE_MIN: 12, FONT_SIZE_MAX: 40 },
     '@/theme/fonts': { readingFonts: { literata: {} } },
-    '@/theme/palette': { readerThemes: { night: { id: 'night', bg: '#000', surface: '#111', text: '#fff', muted: '#999', line: '#222', accent: '#3d8', statusBar: 'light' } } },
     '@/i18n': { tx: (es) => es },
     '../../../modules/volume-keys': { captureVolumeKeys(callback) { volumeHandler = callback; return () => { volumeHandler = undefined; }; } },
   };

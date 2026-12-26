@@ -6,8 +6,7 @@ import React, { useEffect, useLayoutEffect } from 'react';
 import { Uniwind } from 'uniwind';
 
 import { usePalette } from '@/hooks/use-palette';
-import { useSettings } from '@/store/settings';
-import { readerThemes } from '@/theme/palette';
+import { useReaderTheme } from '@/hooks/use-reader-theme';
 
 import { script } from './script';
 
@@ -17,8 +16,8 @@ export type ModeType = 'light' | 'dark' | 'system';
 function useBrowserColors() {
   const p = usePalette();
   const reading = usePathname().startsWith('/reader/');
-  const readerTheme = useSettings((s) => s.reader.theme);
-  const color = reading ? readerThemes[readerTheme].bg : p.bg;
+  const readerTheme = useReaderTheme();
+  const color = reading ? readerTheme.bg : p.bg;
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     document.documentElement.style.backgroundColor = color;

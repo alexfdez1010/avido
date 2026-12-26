@@ -99,7 +99,7 @@ export default function Profile() {
     if (next === 'eink') {
       s.set({
         eink: true,
-        reader: { ...s.reader, theme: 'eink', layout: 'paged' as const, turnStyle: 'none' as const },
+        reader: { ...s.reader, theme: 'eink', autoTheme: false, layout: 'paged' as const, turnStyle: 'none' as const },
       });
     } else {
       s.set({

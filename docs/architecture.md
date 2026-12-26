@@ -54,7 +54,8 @@ Book originals stay in the selected folder; parsed content and extracted assets 
 
 ## Theming
 
-- `theme/palette.ts` defines the dark, light and e-ink app palettes plus reader themes. Components read the active palette with `usePalette()`.
+- `theme/palette.ts` defines the dark, light and e-ink app palettes plus reader themes. Components read the active palette with `usePalette()` and the page theme with `useReaderTheme()`.
+- The page can use one theme while the device is in light mode and another in dark mode (`reader.autoTheme`). On Android, `Uniwind.setTheme` overrides the system mode for the whole app, so the native provider lifts that override while `autoTheme` is on.
 - E-ink mode (`useSettings().eink`) switches to a monochrome palette, sets Reanimated to always reduce motion, disables root-stack transitions and celebration effects, and enables reader page turns through side taps. Known Android e-ink manufacturers receive e-ink mode and paged reading as defaults (`store/settings.ts`); the reading layout remains configurable. Hardware-specific refresh behavior is not controlled by the app.
 
 ## Progress portability

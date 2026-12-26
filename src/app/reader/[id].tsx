@@ -21,6 +21,7 @@ import { ReaderSettingsSheet } from '@/components/reader/settings-sheet';
 import { TocSheet, type NavTab } from '@/components/reader/toc-sheet';
 import { BookGate } from '@/components/server/book-gate';
 import { ElsewherePill } from '@/components/server/elsewhere-pill';
+import { useReaderTheme } from '@/hooks/use-reader-theme';
 import { useReadingTracker } from '@/hooks/use-reading-tracker';
 import { tx } from '@/i18n';
 import { loadContent } from '@/lib/content';
@@ -41,7 +42,7 @@ import { useGame } from '@/store/game';
 import { useLibrary } from '@/store/library';
 import { FONT_SIZE_MAX, FONT_SIZE_MIN, footerEmpty, useSettings } from '@/store/settings';
 import { readingFonts } from '@/theme/fonts';
-import { readerThemes, type ReaderTheme } from '@/theme/palette';
+import type { ReaderTheme } from '@/theme/palette';
 import { captureVolumeKeys } from '../../../modules/volume-keys';
 
 type Item = { key: string; chars: number; type: 'head'; ch: number } | { key: string; chars: number; type: 'block'; ch: number; block: Block; i: number } | { key: string; chars: number; type: 'foot' };
@@ -86,8 +87,8 @@ export function ReaderScreen() {
   const prefs = useSettings((s) => s.reader);
   const setReader = useSettings((s) => s.setReader);
   const eink = useSettings((s) => s.eink);
-  const theme = readerThemes[prefs.theme];
-  const isEink = eink || prefs.theme === 'eink';
+  const theme = useReaderTheme();
+  const isEink = eink || theme.id === 'eink';
   const insets = useSafeAreaInsets();
   const desktop = useDesktop();
   const measure = desktop ? MEASURES[prefs.measure] : READING_WIDTH;
