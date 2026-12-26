@@ -24,6 +24,7 @@ Rules live in `src/game/` (pure functions) and are applied by `src/store/game.ts
 - A day counts when the daily minute goal is met.
 - Streak multiplier: `1 + 0.02 × min(streak, 25)` (up to ×1.5).
 - Freezes cover missed days automatically. You start with one and earn one every 7 streak days (max 3).
+- With a server, the app syncs before covering missed days, as they may have been read on another device (`src/lib/streak-check.ts`). Without an answer in 5 seconds the freeze is spent silently: a later sync either gives it back or confirms it, and only then is it announced.
 
 ## Quests
 

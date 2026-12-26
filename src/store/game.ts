@@ -36,7 +36,10 @@ type GameState = {
   queue: Celebration[];
   hold: boolean;
   setHold: (hold: boolean) => void;
-  reconcile: () => void;
+  /** Covers missed days with freezes, once a day. Returns the days it covered. */
+  reconcile: () => string[];
+  /** Tells the reader about the freezes spent on those days. */
+  announceFreezes: (days: string[]) => void;
   startSession: (bookId: string, isNew: boolean) => void;
   addReading: (sec: number, pages: number, sessionSec: number) => void;
   chapterDone: () => void;
@@ -95,7 +98,7 @@ export const useGame = create<GameState>()(
           const s = get();
           const now = new Date();
           const key = dayKey(now);
-          if (s.lastReconciled === key) return;
+          if (s.lastReconciled === key) return [];
           const gap: string[] = [];
           let d = addDays(now, -1);
           for (let i = 0; i < 60; i++) {
@@ -109,17 +112,24 @@ export const useGame = create<GameState>()(
             const days = { ...s.days };
             for (const g of gap) days[g] = { ...(days[g] ?? emptyDay()), frozen: true };
             set({ days, freezes: s.freezes - gap.length, lastReconciled: key });
-            push({
-              kind: 'freeze',
-              title: tx('Racha salvada', 'Streak saved'),
-              subtitle: isEs
-                ? `Usaste ${gap.length === 1 ? 'un protector' : `${gap.length} protectores`} de racha. No te quedan muchos.`
-                : `You used ${gap.length === 1 ? 'a streak freeze' : `${gap.length} streak freezes`}. Don't run out.`,
-              big: '❄',
-            });
-          } else {
-            set({ lastReconciled: key });
+            return gap;
           }
+          set({ lastReconciled: key });
+          return [];
+        },
+
+        announceFreezes: (covered) => {
+          // A sync may have brought the reading of some of those days, which gives the freeze back.
+          const { length } = covered.filter((day) => get().days[day]?.frozen);
+          if (!length) return;
+          push({
+            kind: 'freeze',
+            title: tx('Racha salvada', 'Streak saved'),
+            subtitle: isEs
+              ? `Usaste ${length === 1 ? 'un protector' : `${length} protectores`} de racha. No te quedan muchos.`
+              : `You used ${length === 1 ? 'a streak freeze' : `${length} streak freezes`}. Don't run out.`,
+            big: '❄',
+          });
         },
 
         startSession: (bookId, isNew) => {
