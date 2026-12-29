@@ -17,6 +17,10 @@ module.exports = withUniwindConfig(config, {
 
 const resolveWithUniwind = module.exports.resolver.resolveRequest;
 module.exports.resolver.resolveRequest = (context, moduleName, platform) => {
+  // See the comment in the replacement file.
+  if (moduleName === 'decode-uri-component' && context.originModulePath.includes(`${path.sep}query-string${path.sep}`)) {
+    return { type: 'sourceFile', filePath: path.join(__dirname, 'src/platform/decode-uri-component.cjs') };
+  }
   if (platform === 'web') {
     // Uniwind 1.12 exports this native-only wrapper without a web implementation.
     if (moduleName === './exports/InputAccessoryView' && context.originModulePath.includes('react-native-web')) {
