@@ -64,6 +64,11 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   }).outputText;
   vm.runInNewContext(helperSource, { exports: helperExports });
   const jsx = (type, props) => ({ type, props });
+  let insets = { top: 32, bottom: 24 };
+  const steady = {};
+  vm.runInNewContext(ts.transpileModule(readFileSync(path.join(__dirname, '../src/hooks/use-steady-insets.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { exports: steady, require: (id) => ({ react, 'react-native': { useWindowDimensions: () => ({ width: 400, height: 900 }) }, 'react-native-safe-area-context': { useSafeAreaInsets: () => insets } })[id] });
   const imports = {
     react: { ...react, default: react },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
@@ -76,7 +81,8 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
     'react-native': { View: 'View', ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform }, StyleSheet: { absoluteFill: {} }, AppState: { addEventListener: () => ({ remove() {} }) }, BackHandler: { addEventListener: (_event, callback) => { backHandler = callback; return { remove() {} }; } } },
     'react-native-gesture-handler': { Gesture: { Tap: gesture, Pinch: gesture, Simultaneous: (a) => a }, GestureDetector: 'GestureDetector' },
     'react-native-reanimated': { default: { View: 'AnimatedView' }, FadeIn: { duration() {} }, FadeOut: { duration() {} }, useAnimatedStyle: (fn) => fn(), useSharedValue: (v) => ({ get: () => v, set: () => {} }) },
-    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 32, bottom: 24 }) },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => insets },
+    '@/hooks/use-steady-insets': steady,
     '@/components/kit': { ...Object.fromEntries(['Bar', 'Cta', 'Flame', 'Ring', 'Tap', 'Txt'].map((name) => [name, name])), haptic: () => {} },
     '@/components/reader/block-view': { BlockView: 'BlockView' },
     '@/components/reader/paged-view': { PagedView: 'PagedView' },
@@ -134,7 +140,8 @@ async function setup({ pure = true, layout = 'scroll', format = 'txt', seconds =
   render();
   const reveal = () => { if (format === 'pdf') one('PdfReader').onTap(); else if (layout === 'paged') one('PagedView').onToggle(); else one('GestureDetector').gesture.tap({ x: 100 }); render(); };
   const setVolumeKeys = (enabled) => { prefs.volumeKeys = enabled; render(); };
-  return { render, all, one, byId, reveal, tracker, enabledStates, setVolumeKeys, volumeHandler: () => volumeHandler, command: (name) => { command(name); render(); }, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
+  const setInsets = (next) => { insets = next; render(); };
+  return { setInsets, render, all, one, byId, reveal, tracker, enabledStates, setVolumeKeys, volumeHandler: () => volumeHandler, command: (name) => { command(name); render(); }, book: () => book, backs: () => backs, back: () => backHandler(), flushes: () => flushes, pendingSaves: () => timeouts.size };
 }
 
 for (const layout of ['scroll', 'paged']) test(`pure ${layout} preserves book words and hides generated reader UI`, async () => {
@@ -155,6 +162,25 @@ for (const layout of ['scroll', 'paged']) test(`pure ${layout} preserves book wo
   app.reveal();
   assert.equal(app.one('NavigationBar').hidden, false);
   assert.equal(app.one('LiveToast').enabled, false);
+});
+
+for (const layout of ['scroll', 'paged']) test(`the menu does not move the text in ${layout}, even when Android shows its bars`, async () => {
+  const app = await setup({ layout });
+  const pads = () => {
+    if (layout === 'paged') { const { topPad, bottomPad, layoutKey } = app.one('PagedView'); return { topPad, bottomPad, layoutKey }; }
+    return { ...app.one('FlashList').contentContainerStyle };
+  };
+  const visible = pads();
+  app.setInsets({ top: 10, bottom: 0 });
+  const hidden = pads();
+  assert.notDeepEqual(hidden, visible);
+  app.reveal();
+  app.setInsets({ top: 32, bottom: 24 });
+  assert.deepEqual(pads(), hidden);
+  app.reveal();
+  assert.deepEqual(pads(), hidden);
+  app.setInsets({ top: 10, bottom: 0 });
+  assert.deepEqual(pads(), hidden);
 });
 
 for (const [layout, view, gestureProp] of [['scroll', 'FlashList', 'scrollEnabled'], ['paged', 'PagedView', 'swipeEnabled']]) {

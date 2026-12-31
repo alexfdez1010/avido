@@ -56,11 +56,12 @@ function Code({ block, st }: { block: Block; st: BlockStyle }) {
   );
 }
 
-function Img({ src, st }: { src: string; st: BlockStyle }) {
+function Img({ src, natural, st }: { src: string; /** Pixels. */ natural?: { w: number; h: number }; st: BlockStyle }) {
   const { width } = useWindowDimensions();
   const uri = useFileUrl(src);
-  const [ratio, setRatio] = useState(1.4);
-  const w = Math.min(width, st.measure ?? READING_WIDTH) - st.margin * 2;
+  const [ratio, setRatio] = useState(natural ? natural.h / natural.w : 1.4);
+  // An ornament of a few pixels would be a blur across the whole column.
+  const w = Math.min(Math.min(width, st.measure ?? READING_WIDTH) - st.margin * 2, natural ? natural.w * 1.5 : Infinity);
   return (
     <View style={[measureStyle(st), { alignItems: 'center', marginVertical: 18 }]}>
       <Image
@@ -81,7 +82,7 @@ export const BlockView = memo(function BlockView({ block, st, first, onLines }: 
   const hyphen = st.justify ? 'normal' : 'none';
   switch (block.k) {
     case 'img':
-      return block.src ? <Img src={block.src} st={st} /> : null;
+      return block.src ? <Img src={block.src} natural={block.w && block.h ? { w: block.w, h: block.h } : undefined} st={st} /> : null;
     case 'hr':
       return (
         <View style={[pad, { alignItems: 'center', marginVertical: 26 }]}>
@@ -129,7 +130,7 @@ export const BlockView = memo(function BlockView({ block, st, first, onLines }: 
     case 'li':
       return (
         <View style={[pad, { flexDirection: 'row', marginBottom: 6 }]}>
-          <Text style={{ color: t.accent, fontFamily: st.font.regular, fontSize: st.size, lineHeight: lh, width: 18 }}>•</Text>
+          <Text style={{ color: t.accent, fontFamily: st.font.regular, fontSize: st.size, lineHeight: lh, minWidth: 18, paddingRight: block.n ? 6 : 0 }}>{block.n ?? '•'}</Text>
           <Text {...lines(0)} textBreakStrategy="highQuality" android_hyphenationFrequency={hyphen} style={{ flex: 1, color: t.text, fontFamily: st.font.regular, fontSize: st.size, lineHeight: lh }}>
             <Spans block={block} st={st} base={st.font.regular} />
           </Text>

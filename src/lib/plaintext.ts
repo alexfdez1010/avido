@@ -1,7 +1,10 @@
 import { File } from 'expo-file-system';
 
+import { cleanLabel, cleanText } from './clean-text';
+import { decodeBytes, looksMisread, repairDoubleEncoding } from './encoding';
+import { applyMarks } from './inline-marks';
 import { breakAtBackslashes } from './line-breaks';
-import type { Block, BookContent, Chapter, Span } from './types';
+import type { Block, BookContent, Chapter } from './types';
 import { CONTENT_VERSION } from './types';
 import { tx } from '@/i18n';
 
@@ -9,21 +12,10 @@ const HEADING_RE =
   /^(cap[ií]tulo|chapter|parte|part|libro|book|pr[oó]logo|prologue|ep[ií]logo|epilogue|introducci[oó]n|introduction|acto|act|canto)\b[^\n]{0,80}$/i;
 const ROMAN_RE = /^(?=[MDCLXVI])M*(C[MD]|D?C{0,3})(X[CL]|L?X{0,3})(I[XV]|V?I{0,3})\.?$/;
 
-function decodeLatin1(bytes: Uint8Array): string {
-  let out = '';
-  const chunk = 8192;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    out += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
-  }
-  return out;
-}
-
 export async function readTextFile(uri: string): Promise<string> {
   const file = new File(uri);
   const text = await file.text();
-  const bad = (text.slice(0, 200000).match(/\uFFFD/g) ?? []).length;
-  if (bad > 3) return decodeLatin1(await file.bytes());
-  return text;
+  return repairDoubleEncoding(looksMisread(text) ? decodeBytes(await file.bytes()) : text);
 }
 
 function stripGutenberg(text: string): string {
@@ -35,26 +27,44 @@ function stripGutenberg(text: string): string {
   return body;
 }
 
-function inlineMarkdown(text: string): Span[] {
-  const spans: Span[] = [];
-  const re = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
-    if (m.index > last) spans.push({ t: text.slice(last, m.index) });
-    const tok = m[0];
-    if (tok.startsWith('**') || tok.startsWith('__')) spans.push({ t: tok.slice(2, -2), b: 1 });
-    else spans.push({ t: tok.slice(1, -1), i: 1 });
-    last = m.index + tok.length;
-  }
-  if (last < text.length) spans.push({ t: text.slice(last) });
-  return spans.filter((s) => s.t.length > 0);
+function block(k: Block['k'], text: string, md: boolean): Block {
+  const spans = applyMarks({ t: cleanText(text) }, md ? { markdown: true } : { underscores: true });
+  const s = spans.some((x) => x.m) ? spans : breakAtBackslashes(spans);
+  return { k, s, c: s.reduce((a, x) => a + x.t.length, 0) };
 }
 
-function block(k: Block['k'], text: string, md: boolean, code = false): Block {
-  const spans = md ? inlineMarkdown(text) : [{ t: text }];
-  const s = code ? spans : breakAtBackslashes(spans);
-  return { k, s, c: s === spans ? text.length : s.reduce((a, x) => a + x.t.length, 0) };
+const FENCE = /^ {0,3}(```+|~~~+)[^\n]*\n([\s\S]*?)(?:\n {0,3}\1[ \t]*$|$(?![\s\S]))/gm;
+const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?(?:[ \t]*\{[#.][^}]*\})?[ \t]*$/;
+
+type Part = { text: string; code?: boolean };
+
+/** Listings stay whole, whatever they contain, and a heading does not need blank lines around it. */
+function markdownParts(text: string): Part[] {
+  const out: Part[] = [];
+  const prose = (from: number, to: number) => {
+    const body = text.slice(from, to).replace(/^( {0,3}#{1,6}[ \t].*)$/gm, '\n$1\n').replace(/<br\s*\/?>\n?/gi, '\\\n');
+    for (const para of body.split(/\n\s*\n/)) out.push({ text: para });
+  };
+  let at = 0;
+  for (const m of text.matchAll(FENCE)) {
+    prose(at, m.index);
+    out.push({ text: m[2], code: true });
+    at = m.index + m[0].length;
+  }
+  prose(at, text.length);
+  return out;
+}
+
+const ITEM = /^\s*(?:[-*+]|(\d{1,3}[.)]))\s+/;
+
+function listItems(para: string): Block[] {
+  const items: { mark?: string; lines: string[] }[] = [];
+  for (const line of para.split('\n').filter((l) => l.trim())) {
+    const m = ITEM.exec(line);
+    if (m) items.push({ mark: m[1], lines: [line.slice(m[0].length)] });
+    else items[items.length - 1].lines.push(line);
+  }
+  return items.map((it) => ({ ...block('li', joinMarkdownLines(it.lines.join('\n')), true), ...(it.mark ? { n: it.mark } : {}) }));
 }
 
 /** Joins the lines of a paragraph, except where Markdown asks for a break: `\` or two spaces at the end. */
@@ -70,10 +80,10 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
   const text = stripGutenberg(raw.replace(/\r\n?/g, '\n')).replace(/\u00a0/g, ' ');
   const lines = text.split('\n');
   const blankRatio = lines.filter((l) => l.trim() === '').length / Math.max(1, lines.length);
-  const paragraphs =
-    blankRatio > 0.05
-      ? text.split(/\n\s*\n+/)
-      : lines;
+  const paragraphs: Part[] =
+    markdown && (blankRatio > 0.05 || /^ {0,3}#{1,6} /m.test(text))
+      ? markdownParts(text)
+      : (blankRatio > 0.05 ? text.split(/\n\s*\n+/) : lines).map((t) => ({ text: t }));
 
   const chapters: Chapter[] = [];
   let current: Chapter = { title: '', blocks: [], chars: 0 };
@@ -84,26 +94,26 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
     }
   };
 
-  let fenced = false;
-  for (const para of paragraphs) {
+  for (const { text: para, code } of paragraphs) {
     const clean = para.replace(/\s*\n\s*/g, ' ').replace(/[ \t]+/g, ' ').trim();
     if (!clean) continue;
     if (markdown) {
-      // In code, a backslash at the end of a line is part of the command.
-      const fences = para.match(/^\s*(```|~~~)/gm)?.length ?? 0;
-      const code = fenced || fences > 0 || /^\n*( {4}|\t)/.test(para);
-      if (fences % 2) fenced = !fenced;
-      const h = /^(#{1,6})\s+(.*)$/.exec(para.trim());
+      if (code || /^\n*( {4}|\t)/.test(para)) {
+        const t = para.replace(/^\n+|\s+$/g, '').replace(/^( {4}|\t)/gm, code ? '$1' : '');
+        current.blocks.push({ k: 'pre', s: [{ t }], c: t.length });
+        continue;
+      }
+      const h = HEADING.exec(para.trim());
       if (h) {
         const level = h[1].length;
         if (level <= 2) {
           push();
-          current = { title: h[2].trim(), blocks: [], chars: 0 };
+          current = { title: cleanLabel(block('h1', h[2], true).s!.map((x) => x.t).join('')), blocks: [], chars: 0 };
         }
         current.blocks.push(block(level === 1 ? 'h1' : level === 2 ? 'h2' : 'h3', h[2].trim(), true));
         continue;
       }
-      if (/^(-{3,}|\*{3,})$/.test(clean)) {
+      if (/^([-*_] ?){3,}$/.test(clean)) {
         current.blocks.push({ k: 'hr', c: 0 });
         continue;
       }
@@ -111,12 +121,11 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
         current.blocks.push(block('q', joinMarkdownLines(para.replace(/^\s*>[ \t]?/gm, '')), true));
         continue;
       }
-      if (/^[-*+]\s+/.test(clean)) {
-        for (const item of para.split('\n').filter((l) => l.trim()))
-          current.blocks.push(block('li', item.replace(/^\s*[-*+]\s+/, '').trim(), true));
+      if (ITEM.test(para)) {
+        current.blocks.push(...listItems(para));
         continue;
       }
-      current.blocks.push(block('p', code ? clean : joinMarkdownLines(para), true, code));
+      current.blocks.push(block('p', joinMarkdownLines(para), true));
       continue;
     }
     if (clean.length < 90 && (HEADING_RE.test(clean) || ROMAN_RE.test(clean))) {

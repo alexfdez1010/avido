@@ -52,6 +52,11 @@ export type Block = {
   k: BlockKind;
   s?: Span[];
   src?: string;
+  /** Size of the picture in pixels, when its format tells. */
+  w?: number;
+  h?: number;
+  /** What marks a list item instead of a bullet: "3.", or nothing in the paragraphs that follow the first. */
+  n?: string;
   c: number;
 };
 
@@ -65,7 +70,7 @@ export type BookContent = {
   totalChars: number;
 };
 
-export const CONTENT_VERSION = 6;
+export const CONTENT_VERSION = 7;
 export const FINISH_THRESHOLD = 0.8;
 
 export const CHARS_PER_PAGE = 1500;

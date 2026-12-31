@@ -61,3 +61,18 @@ Book originals stay in the selected folder; parsed content and extracted assets 
 ## Progress portability
 
 `lib/progress-backup.ts` defines version 1 of the JSON progress format, validates all imported fields and checks the SHA-256 digest of the serialized payload. It whitelists progress/profile/game data and excludes executable store actions and device-local paths. `lib/progress-transfer.ts` uses the system document and folder pickers, waits for an active scan, persists restored data before reporting success, and remaps finished-book IDs to existing local books. Missing books are retained as placeholders and reattached by filename and size during scanning. Import replaces reading progress rather than merging aggregate statistics, avoiding double counting.
+
+## Reading imperfect books
+
+Many EPUB files are malformed, so `src/lib/` repairs them while it converts them to blocks:
+`encoding.ts` (wrong or mixed encodings), `clean-text.ts` (invisible characters, ligatures, entities
+escaped twice), `inline-marks.ts` and `line-breaks.ts` (Markdown left by a converter), `styles.ts`
+(italics, bold and hidden text that only the style sheet knows) and `html.ts` (lists, tables,
+formulas and tags). Code is never repaired, since there every character counts.
+
+- `scripts/lib/broken-epubs.cjs` has a synthetic book for each mistake, with what the reader must show.
+  Add the case there before fixing a new one. `node scripts/lib/broken-epubs.cjs <folder>` writes the
+  files, to look at them in the app.
+- A change in how blocks are made needs a new `CONTENT_VERSION`. Reading places are block numbers, so
+  `relocate.ts` finds the same paragraph in the new blocks when a book is opened again.
+- Text uses the margins of `useSteadyInsets`. The menu covers the page and must never lay it out again.

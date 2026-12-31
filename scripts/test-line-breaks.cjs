@@ -63,5 +63,5 @@ test('other backslashes stay', () => {
     assert.deepEqual(text(md(raw)), [raw]);
   }
   assert.deepEqual(text(html('<pre>docker run \\\n  image</pre>')), ['docker run \\\n  image']);
-  assert.match(text(md('```\ndocker run \\\n  image\n\nnpm test \\\n  now\n```')).join(' '), /run \\ image.*test \\ now/);
+  assert.deepEqual(text(md('```\ndocker run \\\n  image\n\nnpm test\n```')), ['docker run \\\n  image\n\nnpm test']);
 });

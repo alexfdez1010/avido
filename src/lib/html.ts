@@ -1,6 +1,9 @@
 import { parseDocument } from 'htmlparser2';
 
+import { cleanText, shiftDigits } from './clean-text';
+import { applyMarks } from './inline-marks';
 import { breakAtBackslashes } from './line-breaks';
+import { lookOf, parseStyles, type Element, type Look, type Styles } from './styles';
 import type { Block, BlockKind, Span } from './types';
 
 type Node = {
@@ -11,7 +14,7 @@ type Node = {
   children?: Node[];
 };
 
-const SKIP = new Set(['head', 'script', 'style', 'title', 'meta', 'link', 'svg:title', 'nav', 'noscript']);
+const SKIP = new Set(['head', 'script', 'style', 'title', 'meta', 'link', 'svg:title', 'nav', 'noscript', 'template', 'rp', 'annotation', 'annotation-xml', 'audio', 'video', 'iframe', 'textarea', 'select']);
 const BLOCK_KIND: Record<string, BlockKind> = {
   p: 'p',
   div: 'p',
@@ -30,6 +33,17 @@ const BLOCK_KIND: Record<string, BlockKind> = {
   tr: 'p',
   table: 'p',
   center: 'p',
+  main: 'p',
+  address: 'p',
+  caption: 'p',
+  summary: 'p',
+  details: 'p',
+  legend: 'p',
+  fieldset: 'p',
+  hgroup: 'p',
+  dl: 'p',
+  ul: 'p',
+  ol: 'p',
   h1: 'h1',
   h2: 'h2',
   h3: 'h3',
@@ -41,8 +55,21 @@ const BLOCK_KIND: Record<string, BlockKind> = {
   pre: 'pre',
 };
 
+/** Drops the internal part of a DOCTYPE, which would show as text, and applies its entities. */
+function withoutDoctype(source: string): string {
+  const m = /<!DOCTYPE[^>[]*\[([\s\S]*?)\]\s*>/i.exec(source);
+  if (!m) return source;
+  const entities = new Map([...m[1].matchAll(/<!ENTITY\s+([\w.-]+)\s+(?:"([^"]*)"|'([^']*)')\s*>/g)].map((e) => [e[1], e[2] ?? e[3]]));
+  const rest = source.slice(0, m.index) + source.slice(m.index + m[0].length);
+  return entities.size ? rest.replace(/&([\w.-]+);/g, (all, name: string) => entities.get(name) ?? all) : rest;
+}
+
+// EPUB files are XHTML: <title/> is closed. Read as HTML, it would swallow the rest of the chapter.
+const parseHtml = (html: string) =>
+  parseDocument(withoutDoctype(html), { decodeEntities: true, lowerCaseTags: true, recognizeSelfClosing: true, recognizeCDATA: true }) as unknown as Node;
+
 export function parseXml(xml: string): Node {
-  return parseDocument(xml, { xmlMode: true, decodeEntities: true }) as unknown as Node;
+  return parseDocument(withoutDoctype(xml), { xmlMode: true, decodeEntities: true }) as unknown as Node;
 }
 
 export function findAll(node: Node, pred: (n: Node) => boolean, out: Node[] = []): Node[] {
@@ -181,11 +208,111 @@ function proseQuotes(spans: Span[]): Block[] {
   return out;
 }
 
-export function htmlToBlocks(html: string, resolveImage: ImageResolver): Block[] {
-  const doc = parseDocument(html, { decodeEntities: true, lowerCaseTags: true }) as unknown as Node;
+/** Cuts a run of spans wherever its text matches, keeping the style of each piece. */
+function splitSpans(spans: Span[], gap: RegExp): Span[][] {
+  const text = textOfSpans(spans);
+  const cuts = [...text.matchAll(gap)].map((m) => [m.index, m.index + m[0].length]);
+  if (!cuts.length) return [spans];
+  const bounds = [0, ...cuts.flat(), text.length];
+  const out: Span[][] = [];
+  for (let k = 0; k < bounds.length; k += 2) {
+    const part: Span[] = [];
+    let at = 0;
+    for (const s of spans) {
+      const t = s.t.slice(Math.max(0, bounds[k] - at), Math.max(0, bounds[k + 1] - at));
+      if (t) part.push({ ...s, t });
+      at += s.t.length;
+    }
+    if (part.length) out.push(part);
+  }
+  return out;
+}
+
+const PAGE_CLASS = /^(pagenum|page-?num(ber)?|pageno|pagebreak|page-?break)$/i;
+const PAGE_TEXT = /^\W*(p(ág|g|age)?\.?\s*)?([\divxlc]+)?\W*$/i;
+
+/** Marks where a page of the printed book began. The number would show up in the middle of a sentence. */
+function isPageMark(n: Node, classes: string[]): boolean {
+  const type = `${n.attribs?.['epub:type'] ?? ''} ${n.attribs?.role ?? ''}`;
+  return (/\b(doc-)?pagebreak\b/.test(type) || classes.some((c) => PAGE_CLASS.test(c))) && PAGE_TEXT.test(textOf(n).trim());
+}
+
+const childNamed = (n: Node) => (n.children ?? []).filter((c) => c.type === 'tag');
+
+/** A formula in one line, since the reader has no layout for it. */
+function mathText(n: Node): string {
+  if (n.type === 'text') return (n.data ?? '').replace(/\s+/g, ' ').trim();
+  const name = localName(n);
+  if (SKIP.has(name)) return '';
+  const parts = childNamed(n);
+  const group = (x: Node | undefined) => {
+    const t = x ? mathText(x) : '';
+    return /^[\p{L}\p{N}.,]*$/u.test(t) ? t : `(${t})`;
+  };
+  const script = (x: Node | undefined, to: 'super' | 'sub') => {
+    const t = x ? mathText(x) : '';
+    const shifted = shiftDigits(t, to);
+    return !t || shifted !== t ? shifted : `${to === 'super' ? '^' : '_'}${group(x)}`;
+  };
+  const [a, b, c] = parts;
+  if (name === 'mfrac') return `${group(a)}/${group(b)}`;
+  if (name === 'msqrt') return `√(${parts.map(mathText).join('')})`;
+  if (name === 'mroot') return `${script(b, 'super')}√(${mathText(a)})`;
+  if (name === 'msup' || name === 'mover') return group(a) + script(b, 'super');
+  if (name === 'msub' || name === 'munder') return group(a) + script(b, 'sub');
+  if (name === 'msubsup' || name === 'munderover') return group(a) + script(b, 'sub') + script(c, 'super');
+  if (name === 'mtr') return parts.map(mathText).join(' ');
+  if (name === 'mtable') return parts.map(mathText).join('; ');
+  const text = (n.children ?? []).map(mathText).join('');
+  return name === 'mo' && /^[=<>≤≥≠≈+\u2212±×→∈]$/.test(text) ? ` ${text} ` : text;
+}
+
+const ROMAN: [number, string][] = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+
+function numberMark(n: number, type: string | undefined): string {
+  let out = String(n);
+  if (n > 0 && /^a$/i.test(type ?? '')) {
+    out = '';
+    for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) out = String.fromCharCode(97 + ((k - 1) % 26)) + out;
+  } else if (n > 0 && /^i$/i.test(type ?? '')) {
+    let left = n;
+    out = '';
+    for (const [value, letters] of ROMAN) for (; left >= value; left -= value) out += letters;
+  }
+  return `${type === 'A' || type === 'I' ? out.toUpperCase() : out}.`;
+}
+
+type List = { next?: number; step: number; type?: string; plain?: boolean };
+
+const INLINE_TAGS = 'i|em|b|strong|u|s|sup|sub|span|small|a';
+const ESCAPED_PAIR = new RegExp(`<(${INLINE_TAGS})(\\s[^<>]*)?>[^<]*</\\1>|<br\\s*/?>`, 'i');
+const OTHER_TAG = new RegExp(`<(?!/?(?:${INLINE_TAGS}|br)\\b[^<>]*>)`, 'gi');
+
+const QUOTE_START = /^\s*["“”«‹„‘'—]/;
+const NO_STYLES = parseStyles([]);
+const BLOCK_TAGS = new Set([...Object.keys(BLOCK_KIND), 'hr', 'img', 'image', 'svg']);
+
+/** Cells of a table of data, or nothing when the table only gives the page its layout. */
+function rowCells(row: Node): Node[] | undefined {
+  const cells = childNamed(row).filter((c) => /^t[dh]$/.test(localName(c)) && textOf(c).trim());
+  if (cells.length < 2 || cells.reduce((a, c) => a + textOf(c).trim().length, 0) > 400) return undefined;
+  const simple = cells.every((c) => {
+    const inner = findAll(c, (n) => n !== c && n.type === 'tag' && BLOCK_TAGS.has(localName(n)));
+    return inner.length === 0 || (inner.length === 1 && /^(p|div)$/.test(localName(inner[0])));
+  });
+  return simple ? cells : undefined;
+}
+
+export function htmlToBlocks(html: string, resolveImage: ImageResolver, styles: Styles = NO_STYLES): Block[] {
+  const doc = parseHtml(html);
   const blocks: Block[] = [];
   let spans: RawSpan[] = [];
-  const style = { i: 0, b: 0, m: 0 };
+  let style: { i: boolean; b: boolean; m: boolean } = { i: false, b: false, m: false };
+  const trail: Element[] = [];
+  const lists: List[] = [];
+  /** Mark of the list item being read, until its first paragraph takes it. */
+  let mark: string | undefined;
+  let quotes = 0;
 
   // Code listings split over sibling elements (one <p class="code"> per line) are joined
   // back into one block: `true` always joins, a string joins only with the same source.
@@ -197,7 +324,7 @@ export function htmlToBlocks(html: string, resolveImage: ImageResolver): Block[]
     const chars = s.reduce((a, x) => a + x.t.length, 0);
     const last = blocks[blocks.length - 1];
     const joins = kind === 'pre' && last?.k === 'pre' && !!last.s && (join === true || (!!join && join === codeKey));
-    if (chars === 0) {
+    if (!s.some((x) => /[^\s\u200b-\u200f]/.test(x.t))) {
       if (joins && kind === 'pre') blankLines++;
       return;
     }
@@ -206,7 +333,10 @@ export function htmlToBlocks(html: string, resolveImage: ImageResolver): Block[]
       last.s = mergeSpans([...last.s, { t: gap }, ...s]);
       last.c += chars + gap.length;
     } else {
-      blocks.push({ k: kind, s, c: chars });
+      const block: Block = { k: kind, s, c: chars };
+      if (kind === 'li' && mark !== '•') block.n = mark ?? '';
+      if (kind === 'li') mark = '';
+      blocks.push(block);
       codeKey = undefined;
     }
     blankLines = 0;
@@ -228,83 +358,198 @@ export function htmlToBlocks(html: string, resolveImage: ImageResolver): Block[]
       spans = [];
       return;
     }
-    const merged = mergeSpans(spans.map(({ raw: _raw, ...s }) => s));
-    if (merged.length) {
-      merged[0].t = merged[0].t.replace(/^\s+/, '');
-      const lastSpan = merged[merged.length - 1];
-      lastSpan.t = lastSpan.t.replace(/\s+$/, '');
-    }
-    const clean = merged
-      .map((s) => ({ ...s, t: s.t.replace(/[ \t]*\n[ \t]*/g, '\n') }))
-      .filter((s) => s.t.length > 0);
-    // Inline code keeps its backslashes.
-    pushBlock(kind, clean.some((s) => s.m) ? clean : breakAtBackslashes(clean), false);
+    for (const part of tidy(spans, kind)) pushBlock(kind, part, false);
     spans = [];
   };
 
-  const pushText = (t: string, pre: boolean) => {
-    const text = pre ? t : t.replace(/[ \t\n\r\f]+/g, ' ');
-    if (!text) return;
-    const span: RawSpan = { t: text };
-    if (style.i > 0) span.i = 1;
-    if (style.b > 0) span.b = 1;
-    if (style.m > 0) span.m = 1;
-    if (pre) span.raw = true;
+  /** Prose ready to draw: one entry per paragraph, since some books only separate them with <br/>. */
+  const tidy = (source: RawSpan[], kind: BlockKind): Span[][] => {
+    const joined: RawSpan[] = [];
+    let end = '\n';
+    for (const s of source) {
+      // Spaces on both sides of a tag are one space.
+      const t = !s.raw && /[ \n]$/.test(end) ? s.t.replace(/^ +/, '') : s.t;
+      if (!t) continue;
+      joined.push({ ...s, t });
+      end = t;
+    }
+    let merged = mergeSpans(joined.map(({ raw: _raw, ...s }) => s));
+    merged = merged.flatMap((s) => applyMarks(s));
+    if (!merged.some((s) => s.m)) merged = breakAtBackslashes(merged); // Inline code keeps its backslashes.
+    const text = textOfSpans(merged);
+    const long = text.length > 3000 && (text.match(/\n/g)?.length ?? 0) >= 8;
+    const gap = kind !== 'p' && kind !== 'q' ? undefined : long ? /[^\S\n]*\n\s*/g : /[^\S\n]*\n\s*\n\s*/g;
+    return (gap ? splitSpans(merged, gap) : [merged]).map((part) => {
+      if (part.length) {
+        part[0].t = part[0].t.trimStart();
+        part[part.length - 1].t = part[part.length - 1].t.trimEnd();
+      }
+      if (kind === 'li' && mark && part.length) {
+        // The number or the bullet, typed by hand as well.
+        const typed = mark === '•' ? /^[•·▪◦‣●○■]\s*/ : new RegExp(`^${mark.replace('.', '[.)]')}\\s+`, 'i');
+        part[0].t = part[0].t.replace(typed, '');
+      }
+      return part.map((s) => ({ ...s, t: s.t.replace(/[ \t]*\n[ \t]*/g, '\n') })).filter((s) => s.t.length > 0);
+    });
+  };
+
+  const push = (t: string, raw = false) => {
+    const span: RawSpan = { t };
+    if (style.i) span.i = 1;
+    if (style.b) span.b = 1;
+    if (style.m) span.m = 1;
+    if (raw) span.raw = true;
     spans.push(span);
+  };
+
+  const newLine = () => spans.push({ t: '\n', raw: true });
+
+  const pushText = (data: string, kind: BlockKind, pre: boolean) => {
+    const prose = !pre && !style.m && kind !== 'pre';
+    if (prose && data.includes('<') && ESCAPED_PAIR.test(data)) {
+      // Tags escaped by mistake, which would be read as "<i>word</i>".
+      const inner = parseHtml(data.replace(/&/g, '&amp;').replace(OTHER_TAG, '&lt;'));
+      inner.children?.forEach((c) => walk(c, kind, pre));
+      return;
+    }
+    const text = pre ? data : (prose ? cleanText(data) : data).replace(/[ \t\n\r\f]+/g, ' ');
+    if (text) push(text, pre);
+  };
+
+  const pushImage = (n: Node, src: string, kind: BlockKind, after: string) => {
+    const alt = (n.attribs?.alt ?? '').trim();
+    // An ornate initial is part of its word, and a tiny numbered icon part of its sentence.
+    if (/^["“«¿¡]?\p{L}$/u.test(alt) && /^\p{L}/u.test(after)) return push(alt);
+    if (/^\d{1,2}$/.test(alt) && Number(n.attribs?.width) <= 32) return push(`(${alt})`);
+    const resolved = resolveImage(src);
+    if (!resolved) return;
+    flush(kind);
+    blocks.push({ k: 'img', src: resolved, c: 200 });
+  };
+
+  const walkChildren = (n: Node, kind: BlockKind, pre: boolean) => {
+    n.children?.forEach((c, i) => {
+      const name = c.type === 'tag' ? localName(c) : '';
+      if (name === 'img' || name === 'image' || (name === 'object' && /^image\//.test(c.attribs?.type ?? ''))) {
+        const src = c.attribs?.src ?? c.attribs?.['xlink:href'] ?? c.attribs?.href ?? c.attribs?.data;
+        if (src) pushImage(c, src, kind, n.children?.slice(i + 1).map(textOf).join('') ?? '');
+      } else walk(c, kind, pre);
+    });
   };
 
   const walk = (n: Node, kind: BlockKind, pre: boolean) => {
     if (n.type === 'text') {
-      pushText(n.data ?? '', pre);
+      pushText(n.data ?? '', kind, pre);
       return;
     }
     if (n.type !== 'tag' && n.type !== 'root') {
-      n.children?.forEach((c) => walk(c, kind, pre));
+      walkChildren(n, kind, pre);
       return;
     }
     const name = localName(n);
     if (SKIP.has(name)) return;
     if (name === 'br') {
-      spans.push({ t: '\n', raw: true });
+      newLine();
       return;
     }
+    if (name === 'math') {
+      const formula = mathText(n).replace(/ {2,}/g, ' ').trim();
+      if (n.attribs?.display === 'block') flush(kind);
+      if (formula) push(formula);
+      if (n.attribs?.display === 'block') flush(kind);
+      return;
+    }
+    const classes = (n.attribs?.class ?? '').split(/\s+/).filter(Boolean);
+    if (isPageMark(n, classes)) return;
+    trail.push({ name, id: n.attribs?.id, classes });
+    const look = n.type === 'root' ? {} : lookOf(styles, trail, n.attribs?.style);
+    if (!look.none && n.attribs?.hidden === undefined) walkVisible(n, name, look, kind, pre);
+    trail.pop();
+  };
+
+  const walkVisible = (n: Node, name: string, look: Look, kind: BlockKind, pre: boolean) => {
     if (name === 'hr') {
       flush(kind);
       blocks.push({ k: 'hr', c: 0 });
       return;
     }
-    if (name === 'img' || name === 'image') {
-      const src = n.attribs?.src ?? n.attribs?.['xlink:href'] ?? n.attribs?.href;
-      const resolved = src ? resolveImage(src) : undefined;
-      if (resolved) {
-        flush(kind);
-        blocks.push({ k: 'img', src: resolved, c: 200 });
-      }
-      return;
-    }
+    const outer = style;
     const rawWs = name === 'pre' || RAW_WS.test(n.attribs?.style ?? '');
-    const blockKind = BLOCK_KIND[name];
+    // Word writes <o:p> inside its paragraphs.
+    const blockKind = n.name === 'o:p' ? undefined : BLOCK_KIND[name];
     if (blockKind) {
       const isCode = blockKind === 'pre' || (blockKind === 'p' && (rawWs || CODE_CLASS.test(n.attribs?.class ?? '')));
       const inCode = kind === 'pre';
       flush(kind, inCode);
       const start = blocks.length;
       const inner: BlockKind = isCode ? 'pre' : blockKind === 'p' && kind !== 'p' ? kind : blockKind;
-      n.children?.forEach((c) => walk(c, inner, pre || rawWs));
+      const heading = /^h[1-6]$/.test(name);
+      style = { ...outer, i: look.i ?? outer.i, b: heading ? outer.b : look.b ?? outer.b };
+      const isList = name === 'ul' || name === 'ol';
+      const outerMark = mark;
+      if (isList) {
+        const count = childNamed(n).filter((c) => localName(c) === 'li').length;
+        const reversed = n.attribs?.reversed !== undefined;
+        const first = parseInt(n.attribs?.start ?? '', 10);
+        lists.push({
+          next: name === 'ol' ? (Number.isFinite(first) ? first : reversed ? count : 1) : undefined,
+          step: reversed ? -1 : 1,
+          type: n.attribs?.type,
+          plain: look.plainList,
+        });
+      }
+      if (name === 'li') {
+        const list = lists[lists.length - 1];
+        const value = parseInt(n.attribs?.value ?? '', 10);
+        mark = '•';
+        if (list?.next !== undefined) {
+          if (Number.isFinite(value)) list.next = value;
+          mark = numberMark(list.next, list.type);
+          list.next += list.step;
+        }
+        if (look.plainList ?? list?.plain) mark = '';
+      }
+      const cells = name === 'tr' && inner !== 'pre' ? rowCells(n) : undefined;
+      if (cells) {
+        cells.forEach((cell, i) => {
+          if (i > 0) push(' · ');
+          const plain = style;
+          if (localName(cell) === 'th') style = { ...style, b: true };
+          trail.push({ name: localName(cell), classes: [] });
+          const only = childNamed(cell).length === 1 && /^(p|div)$/.test(localName(childNamed(cell)[0])) ? childNamed(cell)[0] : cell;
+          const lead = spans.length;
+          walkChildren(only, inner, pre);
+          if (spans[lead]) spans[lead].t = spans[lead].t.trimStart();
+          trail.pop();
+          style = plain;
+        });
+      } else walkChildren(n, inner, pre || rawWs);
       const key = isCode && name !== 'pre' ? `${name}.${n.attribs?.class ?? ''}` : false;
       flush(inner, inCode || blocks.length > start || key);
+      style = outer;
+      if (isList) lists.pop();
+      if (isList || name === 'li') mark = outerMark === undefined ? undefined : name === 'li' ? outerMark : '';
       return;
     }
-    const isItalic = name === 'em' || name === 'i' || name === 'cite' || name === 'var';
+    const isItalic = name === 'em' || name === 'i' || name === 'cite' || name === 'var' || name === 'dfn';
     const isBold = name === 'strong' || name === 'b';
-    const isMono = MONO.has(name);
-    if (isItalic) style.i++;
-    if (isBold) style.b++;
-    if (isMono) style.m++;
-    n.children?.forEach((c) => walk(c, kind, pre || rawWs));
-    if (isItalic) style.i--;
-    if (isBold) style.b--;
-    if (isMono) style.m--;
+    style = { i: look.i ?? (isItalic || outer.i), b: look.b ?? (isBold || outer.b), m: MONO.has(name) || outer.m };
+    const prose = kind !== 'pre' && !pre && !style.m;
+    const from = spans.length;
+    const before = blocks.length;
+    // Lines of verse are often a <span> each. A floating one is an ornate initial.
+    const ownLine = prose && look.block && !look.float && textOf(n).trim().length > 2;
+    if (ownLine && spans.length && !/\n$/.test(spans[spans.length - 1].t)) newLine();
+    const quoted = name === 'q' && !styles.ownQuotes && !QUOTE_START.test(textOf(n));
+    if (quoted) push(quotes++ % 2 ? '‘' : '“');
+    if (name === 'rt' && prose && textOf(n).trim()) push('（');
+    walkChildren(n, kind, pre || rawWs);
+    if (name === 'rt' && prose && textOf(n).trim()) push('）');
+    if (quoted) push(--quotes % 2 ? '’' : '”');
+    const shift = name === 'sup' ? 'super' : name === 'sub' ? 'sub' : look.shift;
+    if (shift && prose && blocks.length === before && spans.length === from + 1) spans[from].t = shiftDigits(spans[from].t, shift);
+    if (ownLine && spans.length) newLine();
+    style = outer;
   };
 
   walk(doc, 'p', false);

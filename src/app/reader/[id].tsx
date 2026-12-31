@@ -23,6 +23,7 @@ import { BookGate } from '@/components/server/book-gate';
 import { ElsewherePill } from '@/components/server/elsewhere-pill';
 import { useReaderTheme } from '@/hooks/use-reader-theme';
 import { useReadingTracker } from '@/hooks/use-reading-tracker';
+import { useSteadyInsets } from '@/hooks/use-steady-insets';
 import { tx } from '@/i18n';
 import { loadContent } from '@/lib/content';
 import { dailyGoalForDate } from '@/lib/daily-goals';
@@ -107,8 +108,10 @@ export function ReaderScreen() {
   const covered = sheet !== 'none' && !desktop;
   const [pdfReady, setPdfReady] = useState(false);
   const textOnly = footerEmpty(prefs.footer);
+  // Margins of the text. `insets` is for what is drawn over it.
+  const textInsets = useSteadyInsets(textOnly ? 'text' : 'footer');
   // Text that scrolls must end where the footer starts, or its last line cannot be read.
-  const footerSpace = !desktop && footerHeight(prefs.footer) ? Math.max(insets.bottom, 8) + footerHeight(prefs.footer) : 0;
+  const footerSpace = !desktop && footerHeight(prefs.footer) ? Math.max(textInsets.bottom, 8) + footerHeight(prefs.footer) : 0;
   // Installed web apps cannot hide the clock and the battery, so nothing may scroll behind them.
   const statusBarSpace = Platform.OS === 'web' ? insets.top : 0;
   const [pos, setPos] = useState(book?.progress ?? 0);
@@ -218,7 +221,15 @@ export function ReaderScreen() {
   useEffect(() => {
     if (!book || book.format === 'pdf') return;
     let alive = true;
-    loadContent(book, (p) => alive && setLoadPct(p))
+    loadContent(book, (p) => alive && setLoadPct(p), (places) => {
+      // Kept even if the reader has closed, since the next time there is nothing to compare with.
+      updateBook(book.id, places);
+      if (!alive || !places.location) return;
+      setChapter(places.location.chapter);
+      setBlockPos(places.location.block);
+      setInitialBlock(places.location.block);
+      anchor.current = places.location;
+    })
       .then((c) => {
         if (!alive) return;
         setContent(c);
@@ -448,12 +459,12 @@ export function ReaderScreen() {
       poke();
       const max = Math.max(0, contentH.current - viewH.current);
       const y = scrollY.current;
-      const step = viewH.current - insets.bottom - 48 - prefs.size * prefs.lineHeight;
+      const step = viewH.current - textInsets.bottom - 48 - prefs.size * prefs.lineHeight;
       const next = Math.max(0, Math.min(max, y + dir * step));
       scrollY.current = next;
       listRef.current?.scrollToOffset({ offset: next, animated: !eink });
     },
-    [content, eink, insets.bottom, poke, prefs.lineHeight, prefs.size]
+    [content, eink, textInsets.bottom, poke, prefs.lineHeight, prefs.size]
   );
 
   const onPagedPage = useCallback(
@@ -731,7 +742,7 @@ export function ReaderScreen() {
     if (textOnly && item.type !== 'block') return null;
     if (item.type === 'head')
       return (
-        <View style={{ width: '100%', maxWidth: measure, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? desktop ? 40 : insets.top - statusBarSpace + 64 : 72, paddingBottom: 18 }}>
+        <View style={{ width: '100%', maxWidth: measure, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: paged ? 12 : item.ch === 0 ? desktop ? 40 : textInsets.top - statusBarSpace + 64 : 72, paddingBottom: 18 }}>
           <Txt v="eyebrow" color={theme.accent}>
             {tx('Capítulo', 'Chapter')} {item.ch + 1} {tx('de', 'of')} {content?.chapters.length}
           </Txt>
@@ -742,7 +753,7 @@ export function ReaderScreen() {
       );
     if (item.type === 'block') return <BlockView block={item.block} st={st} first={item.i === 0} onLines={onLines} />;
     return (
-      <View style={{ width: '100%', maxWidth: measure, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : insets.bottom + 120 }}>
+      <View style={{ width: '100%', maxWidth: measure, alignSelf: 'center', paddingHorizontal: prefs.margin, paddingTop: 40, paddingBottom: paged ? 24 : textInsets.bottom + 120 }}>
         <View style={{ paddingTop: 28, alignItems: 'center' }}>
           <Txt style={{ fontFamily: 'Fraunces_900Black_Italic', fontSize: 44, color: theme.accent }}>{tx('Fin', 'The end')}</Txt>
           <View style={{ height: 20 }} />
@@ -908,12 +919,12 @@ export function ReaderScreen() {
               initialIndex={initialBlock > 0 ? initialBlock + 1 : 0}
               startAtEnd={enterAtEnd}
               bg={theme.bg}
-              topPad={desktop ? 32 : insets.top + 8}
+              topPad={desktop ? 32 : textInsets.top + 8}
               columns={columns}
               sidePad={desktop ? TURN_SPACE : 0}
               pageWidth={desktop ? measure : undefined}
               selectable={desktop}
-              bottomPad={desktop ? 52 : (footerSpace || Math.max(insets.bottom, 12)) + 8}
+              bottomPad={desktop ? 52 : (footerSpace || Math.max(textInsets.bottom, 12)) + 8}
               chrome={chrome}
               layoutKey={`${prefs.font}-${prefs.size}-${prefs.lineHeight}-${prefs.margin}-${prefs.justify}-${prefs.indent}-${footerHeight(prefs.footer)}-${textOnly}-${columns}-${measure}`}
               onPage={onPagedPage}
@@ -939,7 +950,7 @@ export function ReaderScreen() {
                 <FlashList
                   ref={listRef}
                   data={scrollItems}
-                  contentContainerStyle={textOnly ? { paddingTop: insets.top - statusBarSpace + 8, paddingBottom: Math.max(insets.bottom, 12) + 8 } : undefined}
+                  contentContainerStyle={textOnly ? { paddingTop: textInsets.top - statusBarSpace + 8, paddingBottom: Math.max(textInsets.bottom, 12) + 8 } : undefined}
                   renderItem={renderItem}
                   keyExtractor={(it) => it.key}
                   getItemType={(it) => (it.type === 'block' ? it.block.k : it.type)}
@@ -970,7 +981,7 @@ export function ReaderScreen() {
         </DesktopBottomBar>
       )}
 
-      {!desktop && !textOnly && !chrome && !error && !loading && <ReaderFooter prefs={prefs.footer} input={footerInput} theme={theme} margin={prefs.margin} bottomInset={insets.bottom} />}
+      {!desktop && !textOnly && !chrome && !error && !loading && <ReaderFooter prefs={prefs.footer} input={footerInput} theme={theme} margin={prefs.margin} bottomInset={textInsets.bottom} />}
 
       {gestureBadge && !covered && (
         <View
