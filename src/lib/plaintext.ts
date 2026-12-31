@@ -1,5 +1,6 @@
 import { File } from 'expo-file-system';
 
+import { breakAtBackslashes } from './line-breaks';
 import type { Block, BookContent, Chapter, Span } from './types';
 import { CONTENT_VERSION } from './types';
 import { tx } from '@/i18n';
@@ -36,7 +37,7 @@ function stripGutenberg(text: string): string {
 
 function inlineMarkdown(text: string): Span[] {
   const spans: Span[] = [];
-  const re = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|_[^_\n]+_)/g;
+  const re = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
@@ -50,9 +51,19 @@ function inlineMarkdown(text: string): Span[] {
   return spans.filter((s) => s.t.length > 0);
 }
 
-function block(k: Block['k'], text: string, md: boolean): Block {
-  const s = md ? inlineMarkdown(text) : [{ t: text }];
-  return { k, s, c: text.length };
+function block(k: Block['k'], text: string, md: boolean, code = false): Block {
+  const spans = md ? inlineMarkdown(text) : [{ t: text }];
+  const s = code ? spans : breakAtBackslashes(spans);
+  return { k, s, c: s === spans ? text.length : s.reduce((a, x) => a + x.t.length, 0) };
+}
+
+/** Joins the lines of a paragraph, except where Markdown asks for a break: `\` or two spaces at the end. */
+function joinMarkdownLines(para: string): string {
+  return para
+    .trim()
+    .replace(/[ \t]*(?:\\| {2})[ \t]*\n\s*/g, '\u0000')
+    .replace(/\s+/g, ' ')
+    .replace(/ ?\u0000 ?/g, '\n');
 }
 
 export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: string): BookContent {
@@ -73,10 +84,15 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
     }
   };
 
+  let fenced = false;
   for (const para of paragraphs) {
     const clean = para.replace(/\s*\n\s*/g, ' ').replace(/[ \t]+/g, ' ').trim();
     if (!clean) continue;
     if (markdown) {
+      // In code, a backslash at the end of a line is part of the command.
+      const fences = para.match(/^\s*(```|~~~)/gm)?.length ?? 0;
+      const code = fenced || fences > 0 || /^\n*( {4}|\t)/.test(para);
+      if (fences % 2) fenced = !fenced;
       const h = /^(#{1,6})\s+(.*)$/.exec(para.trim());
       if (h) {
         const level = h[1].length;
@@ -92,7 +108,7 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
         continue;
       }
       if (/^>\s?/.test(clean)) {
-        current.blocks.push(block('q', clean.replace(/^>\s?/, ''), true));
+        current.blocks.push(block('q', joinMarkdownLines(para.replace(/^\s*>[ \t]?/gm, '')), true));
         continue;
       }
       if (/^[-*+]\s+/.test(clean)) {
@@ -100,7 +116,7 @@ export function parsePlainText(raw: string, markdown: boolean, fallbackTitle: st
           current.blocks.push(block('li', item.replace(/^\s*[-*+]\s+/, '').trim(), true));
         continue;
       }
-      current.blocks.push(block('p', clean, true));
+      current.blocks.push(block('p', code ? clean : joinMarkdownLines(para), true, code));
       continue;
     }
     if (clean.length < 90 && (HEADING_RE.test(clean) || ROMAN_RE.test(clean))) {

@@ -1,5 +1,6 @@
 import { parseDocument } from 'htmlparser2';
 
+import { breakAtBackslashes } from './line-breaks';
 import type { Block, BlockKind, Span } from './types';
 
 type Node = {
@@ -236,7 +237,8 @@ export function htmlToBlocks(html: string, resolveImage: ImageResolver): Block[]
     const clean = merged
       .map((s) => ({ ...s, t: s.t.replace(/[ \t]*\n[ \t]*/g, '\n') }))
       .filter((s) => s.t.length > 0);
-    pushBlock(kind, clean, false);
+    // Inline code keeps its backslashes.
+    pushBlock(kind, clean.some((s) => s.m) ? clean : breakAtBackslashes(clean), false);
     spans = [];
   };
 
